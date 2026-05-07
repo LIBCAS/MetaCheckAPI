@@ -1,0 +1,55 @@
+package cz.cas.lib.metacheck.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class MetacheckConfigurationTest {
+
+    @TempDir
+    private Path tempDir;
+
+    @Test
+    void copiesTemplateToConfigurationHome() throws Exception {
+        MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
+                MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
+        ));
+
+        config.copyConfigTemplate();
+
+        Path template = tempDir.resolve(MetacheckConfiguration.TEMPLATE_FILE_NAME);
+        assertTrue(Files.exists(template));
+        assertTrue(Files.readString(template).contains("metacheck.application.name=Metacheck"));
+    }
+
+    @Test
+    void userConfigurationOverridesDefaults() throws Exception {
+        Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
+                "metacheck.application.name=Custom Metacheck\n"
+                        + "metacheck.test.path=${metacheck.home}/data\n"
+                        + "metacheck.test.unknown=${unknown}/data\n");
+
+        MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
+                MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
+        ));
+
+        assertEquals("Custom Metacheck", config.getString(MetacheckConfiguration.PROPERTY_APPLICATION_NAME));
+        assertEquals(tempDir.toAbsolutePath().normalize() + "/data", config.getString("metacheck.test.path"));
+        assertEquals("${unknown}/data", config.getString("metacheck.test.unknown"));
+    }
+
+    @Test
+    void defaultConfigurationHomeUsesUserHome() throws Exception {
+        MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
+                MetacheckConfiguration.PROPERTY_USER_HOME, tempDir.toString()
+        ));
+
+        assertEquals(tempDir.resolve(MetacheckConfiguration.DEFAULT_APP_HOME_NAME).toAbsolutePath().normalize(),
+                config.getConfigHome());
+    }
+}

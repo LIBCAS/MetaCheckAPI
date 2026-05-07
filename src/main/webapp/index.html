@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Metacheck API</title>
+    <style>
+        body {
+            align-items: center;
+            background: #f4f6f8;
+            color: #1f2937;
+            display: flex;
+            font-family: Arial, sans-serif;
+            height: 100vh;
+            justify-content: center;
+            margin: 0;
+        }
+
+        main {
+            background: #456aa5;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            color: #fff;
+            padding: 40px 60px;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0 0 10px;
+        }
+
+        p {
+            font-size: 18px;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1 id="appName">Načítám...</h1>
+    <p id="status">...</p>
+    <p id="version"></p>
+</main>
+
+<script>
+    fetch('/metacheck/rest/v1/application')
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('appName').innerText = data.applicationName;
+            document.getElementById('status').innerText = "Stav: " + data.status;
+            document.getElementById('version').innerText = "Verze: " + data.version;
+        })
+        .catch(err => {
+            console.error(err);
+            document.getElementById('status').innerText = "Chyba při načítání dat";
+        });
+</script>
+
+</body>
+</html>

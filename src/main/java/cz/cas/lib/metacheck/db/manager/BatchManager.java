@@ -1,0 +1,159 @@
+package cz.cas.lib.metacheck.db.manager;
+
+import cz.cas.lib.metacheck.db.dao.BatchDao;
+import cz.cas.lib.metacheck.db.dao.DaoFactory;
+import cz.cas.lib.metacheck.db.dao.Transaction;
+import cz.cas.lib.metacheck.db.filter.BatchFilter;
+import cz.cas.lib.metacheck.db.model.Batch;
+import cz.cas.lib.metacheck.process.Const;
+import java.io.File;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.List;
+import java.util.Objects;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+/**
+ * The BatchManager class is responsible for managing Batch entities, including creation,
+ * updating, and querying batches. It acts as a service layer to interact with the underlying
+ * data access layer, ensuring transactional integrity and logging.
+ *
+ * This class implements a singleton design pattern with a required initialization method to
+ * provide an instance of {@code DaoFactory}, facilitating the creation and management of
+ * DAOs and transactions.
+ */
+public class BatchManager {
+
+    private static final Logger LOG = LogManager.getLogger(BatchManager.class.getName());
+    private static BatchManager INSTANCE;
+
+    private final DaoFactory daos;
+
+    public static void setInstance(DaoFactory daos) {
+        INSTANCE = new BatchManager(daos);
+    }
+
+    public static BatchManager getInstance() {
+        if (INSTANCE == null) {
+            throw new IllegalStateException("set instance first!");
+        }
+        return INSTANCE;
+    }
+
+    public BatchManager(DaoFactory daos) {
+        if (daos == null) {
+            throw new NullPointerException("daos");
+        }
+        this.daos = daos;
+    }
+
+    public Batch addNewBatch(String path, Integer proarcBatchId) {
+        Batch batch = new Batch();
+        batch.setPath(path);
+        batch.setProarcBatchId(proarcBatchId);
+        batch.setState(Const.BATCH_STATE_PLANNED);
+
+        return updateBatch(batch);
+    }
+
+    private Batch updateBatch(Batch batch) {
+        Objects.requireNonNull(batch, "batch must not be null");
+
+        BatchDao batchDao = daos.createBatchDao();
+        Transaction tx = daos.createTransaction();
+
+        batchDao.setTransaction(tx);
+
+        try {
+            LOG.info("Batch " + batch.getId() + " state " + batch.getState() + " - " + batch.getLog());
+            batchDao.update(batch);
+            tx.commit();
+            return batchDao.findById(batch.getId()).orElseThrow(() -> new IllegalStateException("Batch not found after update, id=" + batch.getId()));
+        } catch (Throwable t) {
+            tx.rollback();
+            LOG.error("Failed to update batch: " + batch, t);
+            throw new IllegalStateException(String.valueOf(batch), t);
+        } finally {
+            tx.close();
+        }
+    }
+
+    public List<Batch> findBatch(BatchFilter filter) {
+        Objects.requireNonNull(filter, "filter must not be null");
+
+        BatchDao dao = daos.createBatchDao();
+        Transaction tx = daos.createTransaction();
+
+        dao.setTransaction(tx);
+
+        try {
+            return dao.findByFilter(filter);
+        } finally {
+            tx.close();
+        }
+    }
+
+    public int getBatchesCount(BatchFilter filter) {
+        Objects.requireNonNull(filter, "filter must not be null");
+
+        BatchDao dao = daos.createBatchDao();
+        Transaction tx = daos.createTransaction();
+
+        dao.setTransaction(tx);
+
+        try {
+            return dao.countByFilter(filter);
+        } finally {
+            tx.close();
+        }
+    }
+
+    public Batch startWaitingBatch(Batch batch) {
+        Objects.requireNonNull(batch, "batch must not be null");
+        batch.setState(Const.BATCH_STATE_RUNNING);
+
+        return updateBatch(batch);
+    }
+
+    public Batch finishedWithError(Batch batch, Throwable t) {
+        Objects.requireNonNull(batch, "batch must not be null");
+
+        batch.setState(Const.BATCH_STATE_FAILED);
+        batch.setLog(toString(t));
+
+        return updateBatch(batch);
+    }
+
+    public Batch finishedSuccesfully(Batch batch) {
+        batch.setState(Const.BATCH_STATE_GENERATED);
+
+        return updateBatch(batch);
+    }
+
+    private static String toString(Throwable t) {
+        StringWriter sw = new StringWriter();
+        t.printStackTrace(new PrintWriter(sw, true));
+        String exception = sw.toString();
+        if (exception.length() > 240) {
+            exception = exception.substring(0, 239);
+        }
+        return exception;
+    }
+
+    public void deleteById(Integer batchId) {
+        Objects.requireNonNull(batchId, "batchId must not be null");
+
+        BatchDao dao = daos.createBatchDao();
+        Transaction tx = daos.createTransaction();
+
+        dao.setTransaction(tx);
+
+        try {
+            dao.deleteById(batchId);
+            tx.commit();
+        } finally {
+            tx.close();
+        }
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Context>
+
+    <Resource name="jdbc/metacheck" auth="Container"
+              type="javax.sql.DataSource" initialSize="3"
+              maxActive="100" maxIdle="30" maxWait="10000"
+              username="proarcAdmin" password="proarc"
+              driverClassName="org.postgresql.Driver"
+              url="jdbc:postgresql://localhost/proarc"/>
+</Context>

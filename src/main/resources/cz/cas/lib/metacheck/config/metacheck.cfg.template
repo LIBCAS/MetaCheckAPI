@@ -1,0 +1,9 @@
+# Metacheck configuration template
+#
+# This file is generated from the WAR on application startup.
+# Changes in this template can be overwritten. To customize Metacheck, create
+# metacheck.cfg in the same directory and copy only properties that you want to override.
+# The configuration directory can be changed with metacheck.home or METACHECK_HOME.
+
+metacheck.application.name=Metacheck
+metacheck.application.status=running

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Properties>
+        <Property name="LOG_LEVEL">${sys:metacheck.log.level:-${env:METACHECK_LOG_LEVEL:-info}}</Property>
+        <Property name="LOG_DIR">${sys:metacheck.log.dir:-${sys:catalina.base:-.}/logs}</Property>
+        <Property name="LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%t] %logger{36} - %msg%n%throwable</Property>
+    </Properties>
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+        </Console>
+        <RollingFile name="MetacheckFile"
+                     filePattern="${LOG_DIR}/metacheck-%d{yyyy-MM-dd}.log"
+                     createOnDemand="true">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+            </Policies>
+            <DirectWriteRolloverStrategy/>
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <Logger name="cz.cas.lib.metacheck" level="${LOG_LEVEL}" additivity="false">
+            <AppenderRef ref="MetacheckFile"/>
+            <AppenderRef ref="Console"/>
+        </Logger>
+        <Root level="warn">
+            <AppenderRef ref="MetacheckFile"/>
+            <AppenderRef ref="Console"/>
+        </Root>
+    </Loggers>
+</Configuration>
