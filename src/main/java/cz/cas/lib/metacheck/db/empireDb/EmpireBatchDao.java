@@ -8,10 +8,12 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
+import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.apache.empire.db.DBCommand;
 import org.apache.empire.db.DBReader;
 import org.apache.empire.db.DBRecord;
@@ -86,33 +88,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
 
         DBCommand cmd = database.createCommand();
         cmd.select(table.id, table.createDate, table.updateDate, table.state, table.proarcBatchId, table.path, table.log);
-        if (filter.getId() != null && !filter.getId().isEmpty()) {
-            cmd.where(table.id.in(filter.getId()));
-        }
-        if (filter.getState() != null) {
-            cmd.where(table.state.is(filter.getState()));
-        }
-        if (filter.getLog() != null) {
-            cmd.where(table.log.like(filter.getLog()));
-        }
-        if (filter.getProarcBatchId() != null) {
-            cmd.where(table.proarcBatchId.is(filter.getProarcBatchId()));
-        }
-        if (filter.getPath() != null) {
-            cmd.where(table.path.like(filter.getPath()));
-        }
-        if (filter.getCreateDateFrom() != null) {
-            cmd.where(table.createDate.isMoreOrEqual(filter.getCreateDateFrom()));
-        }
-        if (filter.getCreateDateTo() != null) {
-            cmd.where(table.createDate.isLessOrEqual(filter.getCreateDateTo()));
-        }
-        if (filter.getUpdateDateFrom() != null) {
-            cmd.where(table.updateDate.isMoreOrEqual(filter.getUpdateDateFrom()));
-        }
-        if (filter.getUpdateDateTo() != null) {
-            cmd.where(table.updateDate.isLessOrEqual(filter.getUpdateDateTo()));
-        }
+        addWhereByFilter(cmd, filter);
 
         EmpireUtils.addOrderBy(cmd, filter.getOrderBy(), filter.getOrderSort(), table.id, true);
         DBReader reader = new DBReader();
@@ -124,10 +100,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
             ArrayList<Batch> batches = new ArrayList<Batch>(filter.getLimit());
             for (Iterator<DBRecordData> it = reader.iterator(filter.getLimit()); it.hasNext(); ) {
                 DBRecordData rec = it.next();
-                Batch batch = new Batch();
-                rec.setBeanProperties(batch);
-
-                batches.add(batch);
+                batches.add(getBeanProperties(rec, null).orElseThrow());
             }
             return batches;
         } finally {
@@ -141,33 +114,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
 
         DBCommand cmd = database.createCommand();
         cmd.select(table.count());
-        if (filter.getId() != null && !filter.getId().isEmpty()) {
-            cmd.where(table.id.in(filter.getId()));
-        }
-        if (filter.getState() != null) {
-            cmd.where(table.state.is(filter.getState()));
-        }
-        if (filter.getLog() != null) {
-            cmd.where(table.log.like(filter.getLog()));
-        }
-        if (filter.getProarcBatchId() != null) {
-            cmd.where(table.proarcBatchId.is(filter.getProarcBatchId()));
-        }
-        if (filter.getPath() != null) {
-            cmd.where(table.path.like(filter.getPath()));
-        }
-        if (filter.getCreateDateFrom() != null) {
-            cmd.where(table.createDate.isMoreOrEqual(filter.getCreateDateFrom()));
-        }
-        if (filter.getCreateDateTo() != null) {
-            cmd.where(table.createDate.isLessOrEqual(filter.getCreateDateTo()));
-        }
-        if (filter.getUpdateDateFrom() != null) {
-            cmd.where(table.updateDate.isMoreOrEqual(filter.getUpdateDateFrom()));
-        }
-        if (filter.getUpdateDateTo() != null) {
-            cmd.where(table.updateDate.isLessOrEqual(filter.getUpdateDateTo()));
-        }
+        addWhereByFilter(cmd, filter);
 
         DBReader reader = new DBReader();
         try {
@@ -184,6 +131,15 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
 
 
     @Override
+    public void deleteByFilter(BatchFilter filter) {
+        Objects.requireNonNull(filter, "filter must not be null");
+
+        DBCommand cmd = database.createCommand();
+        addWhereByFilter(cmd, filter);
+        database.executeDelete(table, cmd, getConnection());
+    }
+
+    @Override
     public void deleteById(Integer batchId) {
         DBCommand cmd = database.createCommand();
         cmd.where(table.id.is(batchId));
@@ -192,7 +148,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
 
     private DBRecord setBeanProperties(Batch batch, DBRecord record) {
         if (batch != null) {
-            record.setValue(table.state, batch.getState());
+            record.setValue(table.state, batch.getState() == null ? null : batch.getState().name());
             record.setValue(table.log, batch.getLog());
             record.setValue(table.createDate, batch.getCreateDate());
             record.setValue(table.updateDate, batch.getUpdateDate());
@@ -206,7 +162,67 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
 
     private Optional<Batch> getBeanProperties(DBRecordData record, Batch existingBatch) {
         Batch targetBatch = Optional.ofNullable(existingBatch).orElseGet(Batch::new);
-        record.setBeanProperties(targetBatch);
+        targetBatch.setId(record.isNull(table.id) ? null : record.getInt(table.id));
+        targetBatch.setCreateDate(toTimestamp(record.getDateTime(table.createDate)));
+        targetBatch.setUpdateDate(toTimestamp(record.getDateTime(table.updateDate)));
+        targetBatch.setState(toBatchState(record.getString(table.state)));
+        targetBatch.setProarcBatchId(record.isNull(table.proarcBatchId) ? null : record.getInt(table.proarcBatchId));
+        targetBatch.setPath(record.getString(table.path));
+        targetBatch.setLog(record.getString(table.log));
         return Optional.of(targetBatch);
+    }
+
+    private static Batch.State toBatchState(String state) {
+        if (state == null || state.isBlank()) {
+            return null;
+        }
+        return Batch.State.valueOf(state);
+    }
+
+    private static Timestamp toTimestamp(Date value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Timestamp timestamp) {
+            return timestamp;
+        }
+        return new Timestamp(value.getTime());
+    }
+
+    private void addWhereByFilter(DBCommand cmd, BatchFilter filter) {
+        if (filter.getId() != null && !filter.getId().isEmpty()) {
+            cmd.where(table.id.in(filter.getId()));
+        }
+        if (filter.getStates() != null && !filter.getStates().isEmpty()) {
+            cmd.where(table.state.in(toStateNames(filter.getStates())));
+        }
+        if (filter.getLog() != null) {
+            cmd.where(table.log.like(filter.getLog()));
+        }
+        if (filter.getProarcBatchId() != null) {
+            cmd.where(table.proarcBatchId.is(filter.getProarcBatchId()));
+        }
+        if (filter.getPath() != null) {
+            cmd.where(table.path.like(filter.getPath()));
+        }
+        if (filter.getCreateDateFrom() != null) {
+            cmd.where(table.createDate.isMoreOrEqual(filter.getCreateDateFrom()));
+        }
+        if (filter.getCreateDateTo() != null) {
+            cmd.where(table.createDate.isLessOrEqual(filter.getCreateDateTo()));
+        }
+        if (filter.getUpdateDateFrom() != null) {
+            cmd.where(table.updateDate.isMoreOrEqual(filter.getUpdateDateFrom()));
+        }
+        if (filter.getUpdateDateTo() != null) {
+            cmd.where(table.updateDate.isLessOrEqual(filter.getUpdateDateTo()));
+        }
+    }
+
+    private static List<String> toStateNames(List<Batch.State> states) {
+        return states.stream()
+                .filter(Objects::nonNull)
+                .map(Batch.State::name)
+                .collect(Collectors.toList());
     }
 }

@@ -7,6 +7,9 @@ import cz.cas.lib.metacheck.db.DbUtils;
 import cz.cas.lib.metacheck.db.dao.DaoFactory;
 import cz.cas.lib.metacheck.db.empireDb.EmpireConfiguration;
 import cz.cas.lib.metacheck.db.empireDb.EmpireDaoFactory;
+import cz.cas.lib.metacheck.db.manager.BatchManager;
+import cz.cas.lib.metacheck.process.Process;
+import cz.cas.lib.metacheck.process.ProcessDispatcher;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,6 +28,7 @@ public final class MetacheckInitializer {
     private final ExecutorService executor;
     private Future<Void> asyncTask;
     private DaoFactory daoFactory;
+    private ProcessDispatcher processDispatcher;
 
     public static MetacheckInitializer getInstance() {
         return INSTANCE;
@@ -36,8 +40,9 @@ public final class MetacheckInitializer {
 
     public synchronized void start(Map<String, String> env) {
         MetacheckConfiguration config = initConfig(env);
-        DataSource proarcSource = initMetacheckDb();
+        initMetacheckDb();
         LOG.info("Starting Metacheck with configuration home: {}", config.getConfigHome());
+        initProcessDispatcher();
         asyncTask = executor.submit(() -> {
             LOG.debug("Metacheck environment: {}", env);
             return null;
@@ -54,6 +59,10 @@ public final class MetacheckInitializer {
 
     public void destroy() {
         LOG.info("Stopping Metacheck");
+        if (processDispatcher != null) {
+            processDispatcher.stop();
+            processDispatcher = null;
+        }
         daoFactory = null;
     }
 
@@ -74,9 +83,17 @@ public final class MetacheckInitializer {
             DataSource dataSource = DbUtils.getMetacheckSource();
             daoFactory = new EmpireDaoFactory(EmpireConfiguration.postgres(dataSource));
             daoFactory.init();
+            BatchManager.setInstance(daoFactory);
             return dataSource;
         } catch (NamingException ex) {
             throw new IllegalStateException("Nebylo vytvoreno spojeni na databazi.");
         }
+    }
+
+    private void initProcessDispatcher() {
+        BatchManager batchManager = BatchManager.getInstance();
+        processDispatcher = ProcessDispatcher.getDefault();
+        processDispatcher.init();
+        Process.resumeAll(batchManager, processDispatcher);
     }
 }

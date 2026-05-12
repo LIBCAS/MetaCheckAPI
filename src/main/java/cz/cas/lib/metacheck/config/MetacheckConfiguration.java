@@ -1,5 +1,6 @@
 package cz.cas.lib.metacheck.config;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -27,13 +28,6 @@ public final class MetacheckConfiguration {
 
     public static final String PROPERTY_APPLICATION_NAME = "metacheck.application.name";
     public static final String PROPERTY_APPLICATION_STATUS = "metacheck.application.status";
-    public static final String PROPERTY_DATABASE_ENABLED = "metacheck.database.enabled";
-    public static final String PROPERTY_DATABASE_SCHEMA_INIT = "metacheck.database.schema.init";
-    public static final String PROPERTY_DATABASE_JNDI = "metacheck.database.jndi";
-    public static final String PROPERTY_DATABASE_JDBC_DRIVER = "metacheck.database.jdbc.driver";
-    public static final String PROPERTY_DATABASE_JDBC_URL = "metacheck.database.jdbc.url";
-    public static final String PROPERTY_DATABASE_JDBC_USER = "metacheck.database.jdbc.user";
-    public static final String PROPERTY_DATABASE_JDBC_PASSWORD = "metacheck.database.jdbc.password";
 
     private static final Logger LOG = LogManager.getLogger(MetacheckConfiguration.class);
     private static final String DEFAULT_TEMPLATE_RESOURCE =
@@ -228,5 +222,9 @@ public final class MetacheckConfiguration {
         } else if (mustExist) {
             throw new IOException("Path not found: '" + path + "'");
         }
+    }
+
+    public File getAppHome() {
+        return getConfigHome().toFile();
     }
 }

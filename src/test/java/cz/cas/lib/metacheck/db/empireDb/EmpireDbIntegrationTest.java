@@ -1,6 +1,7 @@
 package cz.cas.lib.metacheck.db.empireDb;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,7 +42,7 @@ class EmpireDbIntegrationTest {
         EmpireDaoFactory factory = initFactory(dataSource);
 
         Batch created = new Batch();
-        created.setState("PLANNED");
+        created.setState(Batch.State.PLANNED);
         created.setPath("/data/batch-1");
         created.setLog("created");
         created.setProarcBatchId(42);
@@ -54,12 +55,12 @@ class EmpireDbIntegrationTest {
 
         Optional<Batch> found = withTransactionResult(factory, dao -> dao.findById(created.getId()));
         assertTrue(found.isPresent());
-        assertEquals("PLANNED", found.get().getState());
+        assertEquals(Batch.State.PLANNED, found.get().getState());
         assertEquals("/data/batch-1", found.get().getPath());
         assertEquals(Integer.valueOf(42), found.get().getProarcBatchId());
 
         BatchFilter filter = BatchFilter.builder()
-                .state("PLANNED")
+                .state(Batch.State.PLANNED)
                 .proarcBatchId(42)
                 .path("%batch-1")
                 .build();
@@ -70,6 +71,41 @@ class EmpireDbIntegrationTest {
 
         withTransactionVoid(factory, dao -> dao.deleteById(created.getId()));
         assertTrue(withTransactionResult(factory, dao -> dao.findById(created.getId())).isEmpty());
+    }
+
+    @Test
+    void batchDaoFiltersAndDeletesByMultipleIdsAndStates() throws Exception {
+        JdbcDataSource dataSource = createDataSource();
+        EmpireDaoFactory factory = initFactory(dataSource);
+
+        Batch planned = batch("/data/planned", Batch.State.PLANNED, 10);
+        Batch failed = batch("/data/failed", Batch.State.FAILED, 10);
+        Batch generated = batch("/data/generated", Batch.State.GENERATED, 10);
+
+        withTransactionVoid(factory, dao -> {
+            dao.update(planned);
+            dao.update(failed);
+            dao.update(generated);
+        });
+
+        BatchFilter filter = BatchFilter.builder()
+                .id(List.of(planned.getId(), failed.getId(), generated.getId()))
+                .states(List.of(Batch.State.PLANNED, Batch.State.FAILED))
+                .proarcBatchId(10)
+                .build();
+
+        List<Batch> filtered = withTransactionResult(factory, dao -> dao.findByFilter(filter));
+        assertEquals(2, filtered.size());
+        assertTrue(filtered.stream().anyMatch(batch -> planned.getId().equals(batch.getId())));
+        assertTrue(filtered.stream().anyMatch(batch -> failed.getId().equals(batch.getId())));
+        assertFalse(filtered.stream().anyMatch(batch -> generated.getId().equals(batch.getId())));
+        assertEquals(Integer.valueOf(2), withTransactionResult(factory, dao -> Integer.valueOf(dao.countByFilter(filter))));
+
+        withTransactionVoid(factory, dao -> dao.deleteByFilter(filter));
+
+        assertTrue(withTransactionResult(factory, dao -> dao.findById(planned.getId())).isEmpty());
+        assertTrue(withTransactionResult(factory, dao -> dao.findById(failed.getId())).isEmpty());
+        assertTrue(withTransactionResult(factory, dao -> dao.findById(generated.getId())).isPresent());
     }
 
     @Test
@@ -101,6 +137,14 @@ class EmpireDbIntegrationTest {
         dataSource.setUser("sa");
         dataSource.setPassword("");
         return dataSource;
+    }
+
+    private static Batch batch(String path, Batch.State state, Integer proarcBatchId) {
+        Batch batch = new Batch();
+        batch.setPath(path);
+        batch.setState(state);
+        batch.setProarcBatchId(proarcBatchId);
+        return batch;
     }
 
     private static void createVersionOneSchema(DataSource dataSource) throws SQLException {

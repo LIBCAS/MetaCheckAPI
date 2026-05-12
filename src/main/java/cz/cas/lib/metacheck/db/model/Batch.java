@@ -20,7 +20,7 @@ public class Batch {
     public Integer id = null;
     public Timestamp createDate = null;
     public Timestamp updateDate = null;
-    public String state = null;
+    public State state = null;
     public Integer proarcBatchId = null;
     public String path = null;
     public String log = null;
@@ -49,11 +49,11 @@ public class Batch {
         this.updateDate = updateDate;
     }
 
-    public String getState() {
+    public State getState() {
         return state;
     }
 
-    public void setState(String state) {
+    public void setState(State state) {
         this.state = state;
     }
 
@@ -79,5 +79,10 @@ public class Batch {
 
     public void setLog(String log) {
         this.log = log;
+    }
+
+    public enum State {
+
+        EMPTY, PLANNED, GENERAING, GENERATED, EDITING, EDITED, STOPPED, FAILED
     }
 }

@@ -1,6 +1,10 @@
 package cz.cas.lib.metacheck.db.filter;
 
+import cz.cas.lib.metacheck.db.model.Batch;
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -22,7 +26,7 @@ public final class BatchFilter {
     private Timestamp updateDateTo;
     private Timestamp updateDate;
     private String path;
-    private String state;
+    private List<Batch.State> states;
     private Integer proarcBatchId;
     private String log;
 
@@ -70,8 +74,8 @@ public final class BatchFilter {
         return updateDate;
     }
 
-    public String getState() {
-        return state;
+    public List<Batch.State> getStates() {
+        return states;
     }
 
     public Integer getProarcBatchId() {
@@ -107,7 +111,7 @@ public final class BatchFilter {
         private Timestamp updateDateFrom;
         private Timestamp updateDateTo;
         private Timestamp updateDate;
-        private String state;
+        private List<Batch.State> states;
         private String log;
         private Integer proarcBatchId;
         private String orderBy;
@@ -158,8 +162,13 @@ public final class BatchFilter {
             return this;
         }
 
-        public Builder state(String state) {
-            this.state = state;
+        public Builder state(Batch.State state) {
+            this.states = state == null ? null : Collections.singletonList(state);
+            return this;
+        }
+
+        public Builder states(Collection<Batch.State> states) {
+            this.states = states == null ? null : new ArrayList<>(states);
             return this;
         }
 
@@ -217,7 +226,7 @@ public final class BatchFilter {
             filter.updateDateFrom = this.updateDateFrom;
             filter.updateDateTo = this.updateDateTo;
             filter.updateDate = this.updateDate;
-            filter.state = this.state;
+            filter.states = this.states;
             filter.proarcBatchId = this.proarcBatchId;
             filter.log = this.log;
             filter.orderBy = this.orderBy;

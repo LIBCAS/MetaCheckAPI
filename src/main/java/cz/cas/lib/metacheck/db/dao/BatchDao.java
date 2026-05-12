@@ -22,5 +22,7 @@ public interface BatchDao extends Dao {
 
     int countByFilter(BatchFilter filter);
 
+    void deleteByFilter(BatchFilter filter);
+
     void deleteById(Integer batchId);
 }

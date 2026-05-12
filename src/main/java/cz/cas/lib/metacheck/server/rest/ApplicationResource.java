@@ -20,7 +20,7 @@ import org.apache.logging.log4j.Logger;
 @Path(RestConfig.URL_API_VERSION_1 + "/" + RestConfig.URL_PATH_APPLICATION)
 public class ApplicationResource {
 
-    private static final Logger LOG = LogManager.getLogger(MetacheckInitializer.class);
+    private static final Logger LOG = LogManager.getLogger(ApplicationResource.class);
     private final MetacheckConfiguration appConfig;
     private final Request httpRequest;
     private final HttpHeaders httpHeaders;

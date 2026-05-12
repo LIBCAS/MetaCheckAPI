@@ -52,7 +52,7 @@ public class BatchManager {
         Batch batch = new Batch();
         batch.setPath(path);
         batch.setProarcBatchId(proarcBatchId);
-        batch.setState(Const.BATCH_STATE_PLANNED);
+        batch.setState(Batch.State.PLANNED);
 
         return updateBatch(batch);
     }
@@ -111,7 +111,7 @@ public class BatchManager {
 
     public Batch startWaitingBatch(Batch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
-        batch.setState(Const.BATCH_STATE_RUNNING);
+        batch.setState(Batch.State.GENERAING);
 
         return updateBatch(batch);
     }
@@ -119,14 +119,14 @@ public class BatchManager {
     public Batch finishedWithError(Batch batch, Throwable t) {
         Objects.requireNonNull(batch, "batch must not be null");
 
-        batch.setState(Const.BATCH_STATE_FAILED);
+        batch.setState(Batch.State.FAILED);
         batch.setLog(toString(t));
 
         return updateBatch(batch);
     }
 
     public Batch finishedSuccesfully(Batch batch) {
-        batch.setState(Const.BATCH_STATE_GENERATED);
+        batch.setState(Batch.State.GENERATED);
 
         return updateBatch(batch);
     }
@@ -151,6 +151,22 @@ public class BatchManager {
 
         try {
             dao.deleteById(batchId);
+            tx.commit();
+        } finally {
+            tx.close();
+        }
+    }
+
+    public void deleteByFilter(BatchFilter filter) {
+        Objects.requireNonNull(filter, "filter must not be null");
+
+        BatchDao dao = daos.createBatchDao();
+        Transaction tx = daos.createTransaction();
+
+        dao.setTransaction(tx);
+
+        try {
+            dao.deleteByFilter(filter);
             tx.commit();
         } finally {
             tx.close();

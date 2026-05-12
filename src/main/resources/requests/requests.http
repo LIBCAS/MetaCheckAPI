@@ -1,0 +1,17 @@
+### GET import folders
+GET {{url}}/rest/v1/batch/folder
+Accept: application/json
+
+### GET import folders
+GET {{url}}/rest/v1/batch/folder?parentFolder=proarc_users.lnk
+Accept: application/json
+
+### GET batches
+GET {{url}}/rest/v1/batch
+Accept: application/json
+
+### GET batches with state GENERATED
+GET {{url}}/rest/v1/batch?state=GENERATED
+Accept: application/json
+
+

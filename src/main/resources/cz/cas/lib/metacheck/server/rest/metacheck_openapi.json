@@ -1,0 +1,613 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Metacheck API",
+    "version": "1.0.0",
+    "description": "REST API aplikace Metacheck."
+  },
+  "servers": [
+    {
+      "url": "/metacheck/rest/v1",
+      "description": "Default REST API base path"
+    }
+  ],
+  "paths": {
+    "/application": {
+      "get": {
+        "tags": [
+          "Application"
+        ],
+        "summary": "Get application info",
+        "operationId": "getApplicationInfo",
+        "responses": {
+          "200": {
+            "description": "Application info",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationInfo"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/batch": {
+      "get": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "List batches",
+        "operationId": "listBatches",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchId"
+          },
+          {
+            "$ref": "#/components/parameters/BatchState"
+          },
+          {
+            "$ref": "#/components/parameters/BatchPath"
+          },
+          {
+            "$ref": "#/components/parameters/BatchLog"
+          },
+          {
+            "$ref": "#/components/parameters/ProarcBatchId"
+          },
+          {
+            "$ref": "#/components/parameters/CreateDateFrom"
+          },
+          {
+            "$ref": "#/components/parameters/CreateDateTo"
+          },
+          {
+            "$ref": "#/components/parameters/UpdateDateFrom"
+          },
+          {
+            "$ref": "#/components/parameters/UpdateDateTo"
+          },
+          {
+            "$ref": "#/components/parameters/StartRow"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/SortBy"
+          },
+          {
+            "$ref": "#/components/parameters/SortOrder"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged batch list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchListResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Add new batch",
+        "description": "Zapise novy batch do databaze a naplanuje proces pro zpracovani zadane slozky.",
+        "operationId": "addNewBatch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBatchForm"
+              },
+              "examples": {
+                "default": {
+                  "value": {
+                    "folder": "proarc_users/batch-1",
+                    "proarcBatchId": 42
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Batch was created and scheduled for processing.",
+            "headers": {
+              "Location": {
+                "description": "Relative URL of the created batch.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Delete batches",
+        "description": "Smaze batche odpovidajici filtru. Alespon jeden z parametru id, state nebo proarcBatchId musi byt zadan.",
+        "operationId": "deleteBatches",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchIds"
+          },
+          {
+            "$ref": "#/components/parameters/BatchStates"
+          },
+          {
+            "$ref": "#/components/parameters/ProarcBatchId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted batches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchListResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/batch/folder": {
+      "get": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "List direct child folders",
+        "description": "Vrati prime podslozky zadaneho rodice relativne od appHome. Nerekurzuje. Symlinky, junctiony a Windows .lnk zastupci na slozky se chovaji jako slozky.",
+        "operationId": "listFolder",
+        "parameters": [
+          {
+            "name": "parentFolder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "description": "Relativni cesta rodice od appHome."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Direct child folders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "BatchId": {
+        "name": "id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "BatchIds": {
+        "name": "id",
+        "in": "query",
+        "required": false,
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Opakovatelny query parametr, napriklad ?id=1&id=2."
+      },
+      "BatchState": {
+        "name": "state",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/BatchState"
+        }
+      },
+      "BatchStates": {
+        "name": "state",
+        "in": "query",
+        "required": false,
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/BatchState"
+          }
+        },
+        "description": "Opakovatelny query parametr, napriklad ?state=PLANNED&state=FAILED."
+      },
+      "BatchPath": {
+        "name": "path",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "BatchLog": {
+        "name": "log",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ProarcBatchId": {
+        "name": "proarcBatchId",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "CreateDateFrom": {
+        "name": "createDateFrom",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+      },
+      "CreateDateTo": {
+        "name": "createDateTo",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+      },
+      "UpdateDateFrom": {
+        "name": "updateDateFrom",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+      },
+      "UpdateDateTo": {
+        "name": "updateDateTo",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+      },
+      "StartRow": {
+        "name": "_startRow",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "format": "int32",
+          "default": 0,
+          "minimum": 0
+        }
+      },
+      "PageSize": {
+        "name": "_size",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "format": "int32",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 1000
+        }
+      },
+      "SortBy": {
+        "name": "_sortBy",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Nazev bean property pro razeni, napriklad id, createDate nebo updateDate."
+      },
+      "SortOrder": {
+        "name": "_sort",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      }
+    },
+    "schemas": {
+      "AddBatchForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "folder"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Relativni cesta slozky batche."
+          },
+          "proarcBatchId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Optional ProArc batch identifier."
+          }
+        }
+      },
+      "ApplicationInfo": {
+        "type": "object",
+        "properties": {
+          "applicationName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "database": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Batch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "createDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updateDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BatchStateNullable"
+          },
+          "proarcBatchId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BatchListResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "example": 0
+          },
+          "startRow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endRow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Batch"
+            }
+          }
+        }
+      },
+      "BatchState": {
+        "type": "string",
+        "enum": [
+          "EMPTY",
+          "PLANNED",
+          "GENERAING",
+          "GENERATED",
+          "EDITING",
+          "EDITED",
+          "STOPPED",
+          "FAILED"
+        ]
+      },
+      "BatchStateNullable": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "EMPTY",
+          "PLANNED",
+          "GENERAING",
+          "GENERATED",
+          "EDITING",
+          "EDITED",
+          "STOPPED",
+          "FAILED",
+          null
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found."
+      },
+      "ServiceUnavailable": {
+        "description": "Application is not ready or process scheduling failed.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Application"
+    },
+    {
+      "name": "Batch"
+    }
+  ]
+}

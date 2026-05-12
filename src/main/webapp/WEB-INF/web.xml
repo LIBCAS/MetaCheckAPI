@@ -21,6 +21,16 @@
     </filter-mapping>
 
     <servlet>
+        <servlet-name>Swagger</servlet-name>
+        <servlet-class>cz.cas.lib.metacheck.server.SwaggerServlet</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>Swagger</servlet-name>
+        <url-pattern>/swagger/*</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
         <servlet-name>Jersey Web Application</servlet-name>
         <servlet-class>org.glassfish.jersey.servlet.ServletContainer</servlet-class>
         <init-param>
