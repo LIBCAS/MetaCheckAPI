@@ -16,7 +16,7 @@ class OpenApiSpecificationTest {
         JSONObject spec = loadSpec();
 
         assertEquals("3.1.0", spec.getString("openapi"));
-        assertEquals("/metacheck/rest/v1", spec.getJSONArray("servers").getJSONObject(0).getString("url"));
+        assertEquals("../rest/v1", spec.getJSONArray("servers").getJSONObject(0).getString("url"));
 
         JSONObject paths = spec.getJSONObject("paths");
         assertTrue(paths.has("/application"));
@@ -36,7 +36,29 @@ class OpenApiSpecificationTest {
         assertTrue(post.getJSONObject("requestBody")
                 .getJSONObject("content")
                 .has("application/x-www-form-urlencoded"));
+        assertTrue(post.getString("description").contains("appHome"));
         assertTrue(post.getJSONObject("responses").has("202"));
+
+        JSONObject form = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("AddBatchForm");
+        assertTrue(form.getJSONArray("required").toString().contains("path"));
+        assertTrue(form.getJSONObject("properties").getJSONObject("path").getString("description").contains("appHome"));
+    }
+
+    @Test
+    void batchListDocumentsJsonResponseOnly() throws Exception {
+        JSONObject content = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/batch")
+                .getJSONObject("get")
+                .getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content");
+
+        assertTrue(content.has("application/json"));
+        assertFalse(content.has("application/xml"));
     }
 
     @Test

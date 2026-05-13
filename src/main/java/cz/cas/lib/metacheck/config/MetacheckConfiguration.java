@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -28,6 +29,15 @@ public final class MetacheckConfiguration {
 
     public static final String PROPERTY_APPLICATION_NAME = "metacheck.application.name";
     public static final String PROPERTY_APPLICATION_STATUS = "metacheck.application.status";
+    public static final String PROPERTY_PROARC_CONNECTED = "proarc.connected";
+    public static final String PROPERTY_PROARC_IMPORT_FOLDER = "proarc.importFolder";
+    public static final String PROPERTY_METACUT_BASE_URL = "metacut.baseUrl";
+    public static final String PROPERTY_METACUT_API_KEY = "metacut.apiKey";
+    public static final String PROPERTY_FILE_IMAGE_EXTENSION = "file.imageExtension";
+    public static final String PROPERTY_FILE_ALTO_EXTENSION = "file.altoExtension";
+    public static final String PROPERTY_FILE_OCR_EXTENSION = "file.ocrExtension";
+    public static final String PROPERTY_METACUT_POLL_INTERVAL_MS = "metacut.pollIntervalMs";
+    public static final String PROPERTY_METACUT_POLL_TIMEOUT_MS = "metacut.pollTimeoutMs";
 
     private static final Logger LOG = LogManager.getLogger(MetacheckConfiguration.class);
     private static final String DEFAULT_TEMPLATE_RESOURCE =
@@ -70,6 +80,50 @@ public final class MetacheckConfiguration {
     public boolean getBoolean(String key, boolean defaultValue) {
         String value = getString(key);
         return value == null ? defaultValue : Boolean.parseBoolean(value);
+    }
+
+    public String getApplicationName() {
+        return getString(PROPERTY_APPLICATION_NAME, "Metacheck");
+    }
+
+    public String getApplicationStatus() {
+        return getString(PROPERTY_APPLICATION_STATUS, "running");
+    }
+
+    public boolean isProarcConnected() {
+        return getBoolean(PROPERTY_PROARC_CONNECTED, false);
+    }
+
+    public String getProarcImportFolder() {
+        return getString(PROPERTY_PROARC_IMPORT_FOLDER, "proarc_import");
+    }
+
+    public String getMetacutBaseUrl() {
+        return getString(PROPERTY_METACUT_BASE_URL, "https://metakat.smart.lib.cas.cz");
+    }
+
+    public String getMetacutApiKey() {
+        return requiredString(PROPERTY_METACUT_API_KEY);
+    }
+
+    public String getFileImageExtension() {
+        return getFileExtension(PROPERTY_FILE_IMAGE_EXTENSION, ".full.jpg");
+    }
+
+    public String getFileAltoExtension() {
+        return getFileExtension(PROPERTY_FILE_ALTO_EXTENSION, ".xml");
+    }
+
+    public String getFileOcrExtension() {
+        return getFileExtension(PROPERTY_FILE_OCR_EXTENSION, ".txt");
+    }
+
+    public int getMetacutPollIntervalMs() {
+        return getInt(PROPERTY_METACUT_POLL_INTERVAL_MS, 10_000);
+    }
+
+    public int getMetacutPollTimeoutMs() {
+        return getInt(PROPERTY_METACUT_POLL_TIMEOUT_MS, 3_600_000);
     }
 
     public void copyConfigTemplate() throws MetacheckConfigurationException {
@@ -169,6 +223,23 @@ public final class MetacheckConfiguration {
             return System.getProperty(key.substring("sys:".length()));
         }
         return System.getProperty(key);
+    }
+
+    private String requiredString(String key) {
+        String value = getString(key);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Missing configuration: " + key);
+        }
+        return value;
+    }
+
+    private String getFileExtension(String key, String defaultValue) {
+        String extension = getString(key, defaultValue);
+        if (extension == null || extension.isBlank()) {
+            throw new IllegalArgumentException("File extension must not be blank: " + key);
+        }
+        String normalized = extension.trim().toLowerCase(Locale.ROOT);
+        return normalized.startsWith(".") ? normalized : "." + normalized;
     }
 
     public static Path initConfigFolder(String userHome, String configPath) throws IOException {

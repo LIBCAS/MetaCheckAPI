@@ -3,6 +3,7 @@ package cz.cas.lib.metacheck.process;
 import cz.cas.lib.metacheck.db.filter.BatchFilter;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
+import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -25,7 +26,7 @@ public final class Process implements Runnable {
     private final BatchProcessor processor;
 
     public Process(Batch batch, BatchManager batchManager) {
-        this(batch, batchManager, BatchProcessor.pathRequired());
+        this(batch, batchManager, defaultProcessor(batchManager));
     }
 
     public Process(Batch batch, BatchManager batchManager, BatchProcessor processor) {
@@ -85,5 +86,16 @@ public final class Process implements Runnable {
 
     public Batch getBatch() {
         return batch;
+    }
+
+    private static BatchProcessor defaultProcessor(BatchManager batchManager) {
+        try {
+            return new MetacutBatchProcessor(
+                    MetacheckConfigurationFactory.getInstance().defaultInstance(),
+                    batchManager
+            );
+        } catch (Exception ex) {
+            throw new IllegalStateException("Cannot create default batch processor.", ex);
+        }
     }
 }

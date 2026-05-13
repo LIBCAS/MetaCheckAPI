@@ -10,9 +10,9 @@ public class ApplicationInfo{
     public String status;
 
     public void init(MetacheckConfiguration applicationInfo) {
-        this.applicationName = applicationInfo.getString(MetacheckConfiguration.PROPERTY_APPLICATION_NAME, "Metacheck");
+        this.applicationName = applicationInfo.getApplicationName();
         this.version = getClass().getPackage().getImplementationVersion();
         this.database = "POSTGRES";
-        this.status = applicationInfo.getString(MetacheckConfiguration.PROPERTY_APPLICATION_STATUS, "running");
+        this.status = applicationInfo.getApplicationStatus();
     }
 }

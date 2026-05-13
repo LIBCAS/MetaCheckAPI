@@ -5,10 +5,10 @@ import cz.cas.lib.metacheck.db.dao.DaoFactory;
 import cz.cas.lib.metacheck.db.dao.Transaction;
 import cz.cas.lib.metacheck.db.filter.BatchFilter;
 import cz.cas.lib.metacheck.db.model.Batch;
-import cz.cas.lib.metacheck.process.Const;
-import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
@@ -26,6 +26,7 @@ import org.apache.logging.log4j.Logger;
 public class BatchManager {
 
     private static final Logger LOG = LogManager.getLogger(BatchManager.class.getName());
+    private static final DateTimeFormatter LOG_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static BatchManager INSTANCE;
 
     private final DaoFactory daos;
@@ -114,6 +115,23 @@ public class BatchManager {
         batch.setState(Batch.State.GENERAING);
 
         return updateBatch(batch);
+    }
+
+    public Batch updateRunningLog(Batch batch, String log) {
+        Objects.requireNonNull(batch, "batch must not be null");
+
+        batch.setState(Batch.State.GENERAING);
+        batch.setLog(appendLogLine(batch.getLog(), log));
+
+        return updateBatch(batch);
+    }
+
+    private static String appendLogLine(String existingLog, String message) {
+        String line = LOG_TIMESTAMP.format(LocalDateTime.now()) + " " + String.valueOf(message);
+        if (existingLog == null || existingLog.isBlank()) {
+            return line;
+        }
+        return existingLog + System.lineSeparator() + line;
     }
 
     public Batch finishedWithError(Batch batch, Throwable t) {

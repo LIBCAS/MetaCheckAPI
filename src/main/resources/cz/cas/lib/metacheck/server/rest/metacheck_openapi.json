@@ -7,8 +7,8 @@
   },
   "servers": [
     {
-      "url": "/metacheck/rest/v1",
-      "description": "Default REST API base path"
+      "url": "../rest/v1",
+      "description": "REST API base path relative to this OpenAPI document"
     }
   ],
   "paths": {
@@ -92,11 +92,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/BatchListResponse"
                 }
-              },
-              "application/xml": {
-                "schema": {
-                  "$ref": "#/components/schemas/BatchListResponse"
-                }
               }
             }
           }
@@ -107,7 +102,7 @@
           "Batch"
         ],
         "summary": "Add new batch",
-        "description": "Zapise novy batch do databaze a naplanuje proces pro zpracovani zadane slozky.",
+        "description": "Zapise novy batch do databaze a naplanuje proces pro zpracovani zadane slozky. Hodnota `path` je relativni cesta od appHome; Windows .lnk zastupci na slozky se pri zpracovani rozbali na cilovou slozku.",
         "operationId": "addNewBatch",
         "requestBody": {
           "required": true,
@@ -119,7 +114,7 @@
               "examples": {
                 "default": {
                   "value": {
-                    "folder": "proarc_users/batch-1",
+                    "path": "proarc_users/batch-1",
                     "proarcBatchId": 42
                   }
                 }
@@ -410,13 +405,13 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "folder"
+          "path"
         ],
         "properties": {
-          "folder": {
+          "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Relativni cesta slozky batche."
+            "description": "Relativni cesta slozky batche od appHome. Proces odmita cesty mimo appHome; Windows .lnk zastupci na slozky jsou podporovane."
           },
           "proarcBatchId": {
             "type": [

@@ -7,3 +7,15 @@
 
 metacheck.application.name=Metacheck
 metacheck.application.status=running
+
+proarc.connected=true
+proarc.importFolder=proarc_import
+
+metacut.baseUrl=https://metakat.smart.lib.cas.cz
+metacut.apiKey=
+metacut.pollIntervalMs=10000
+metacut.pollTimeoutMs=3600000
+
+file.imageExtension=.full.jpg
+file.altoExtension=.xml
+file.ocrExtension=.txt

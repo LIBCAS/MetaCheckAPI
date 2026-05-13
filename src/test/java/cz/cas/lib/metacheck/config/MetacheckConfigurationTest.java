@@ -39,8 +39,30 @@ class MetacheckConfigurationTest {
         ));
 
         assertEquals("Custom Metacheck", config.getString(MetacheckConfiguration.PROPERTY_APPLICATION_NAME));
+        assertEquals("Custom Metacheck", config.getApplicationName());
         assertEquals(tempDir.toAbsolutePath().normalize() + "/data", config.getString("metacheck.test.path"));
         assertEquals("${unknown}/data", config.getString("metacheck.test.unknown"));
+    }
+
+    @Test
+    void typedGettersUseSharedDefaultsAndNormalizeExtensions() throws Exception {
+        Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
+                "metacut.baseUrl=http://metacut.example\n"
+                        + "metacut.apiKey=test-key\n"
+                        + "file.imageExtension=full.JPG\n");
+
+        MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
+                MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
+        ));
+
+        assertEquals("running", config.getApplicationStatus());
+        assertEquals(".full.jpg", config.getFileImageExtension());
+        assertEquals(".xml", config.getFileAltoExtension());
+        assertEquals(".txt", config.getFileOcrExtension());
+        assertEquals(10_000, config.getMetacutPollIntervalMs());
+        assertEquals(3_600_000, config.getMetacutPollTimeoutMs());
+        assertEquals("http://metacut.example", config.getMetacutBaseUrl());
+        assertEquals("test-key", config.getMetacutApiKey());
     }
 
     @Test
