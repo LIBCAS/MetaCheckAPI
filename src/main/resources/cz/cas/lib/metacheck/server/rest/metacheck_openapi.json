@@ -283,6 +283,84 @@
           }
         }
       }
+    },
+    "/object/metadata": {
+      "get": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "Get object metadata from batch metakat.json",
+        "description": "Vrati metadata objektu podle pid. Seznam vracenych poli se ridi modelem objektu a konfiguraci required elementu pro dany model. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "operationId": "getObjectMetadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ObjectBatchId"
+          },
+          {
+            "$ref": "#/components/parameters/ObjectPid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Object metadata found in metakat.json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "Update object metadata in batch metakat.json",
+        "description": "Zapise upravene hodnoty z `metadata.elementsInfoResponse[].editedValue` do elementu s danym pid v metakat.json. Hodnoty se ukladaji do objektu `editedByMetacheck` podle schematu metakat_jsonschema.json. Batch musi byt ve stavu GENERATED nebo EDITING.",
+        "operationId": "updateObjectMetadata",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateObjectMetadataForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated object metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -305,6 +383,16 @@
           "format": "int32"
         },
         "description": "ID batche. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED."
+      },
+      "ObjectPid": {
+        "name": "pid",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "PID objektu z metakat.json, bez prefixu uuid:."
       },
       "BatchIds": {
         "name": "batchId",
@@ -592,8 +680,129 @@
           "model": {
             "type": "string",
             "description": "Model objektu z metakat.json."
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double",
+            "description": "Nejnizsi confidence hodnota z povinnych poli objektu podle modelu; 0 pokud ji nelze urcit."
           }
         }
+      },
+      "MetadataResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uuid",
+          "model",
+          "elementsInfoResponse"
+        ],
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID objektu bez prefixu uuid:."
+          },
+          "model": {
+            "type": "string",
+            "description": "Model objektu z metakat.json."
+          },
+          "elementsInfoResponse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElementInfo"
+            }
+          }
+        }
+      },
+      "UpdateObjectMetadataForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "batchId",
+          "pid",
+          "metadata"
+        ],
+        "properties": {
+          "batchId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ID batche. Batch musi byt ve stavu GENERATED nebo EDITING."
+          },
+          "pid": {
+            "type": "string",
+            "format": "uuid",
+            "description": "PID objektu z metakat.json, bez prefixu uuid:."
+          },
+          "metadata": {
+            "type": "string",
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "$ref": "#/components/schemas/MetadataResponse"
+            },
+            "description": "Serializovany MetadataResponse. Pro zapis se pouziva pouze `elementsInfoResponse[].field` a `elementsInfoResponse[].editedValue`."
+          }
+        }
+      },
+      "ElementInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/ElementInfoType"
+          },
+          "originalValue": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Hodnota pole z metakat.json."
+          },
+          "editedValue": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Upravena hodnota, pokud bude pozdeji editovana."
+          },
+          "percentage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Confidence hodnota z metakat.json, pokud je u pole dostupna."
+          }
+        }
+      },
+      "ElementInfoType": {
+        "type": "string",
+        "enum": [
+          "abstrakt",
+          "author",
+          "dateIssued",
+          "edition",
+          "editor",
+          "endDate",
+          "illustrator",
+          "keywords",
+          "manufacturePlaceTerm",
+          "manufacturePublisher",
+          "pageIndex",
+          "pageIndexEnd",
+          "pageIndexStart",
+          "pageNumber",
+          "pageType",
+          "partName",
+          "partNumber",
+          "placeTerm",
+          "publisher",
+          "redaktor",
+          "seriesName",
+          "seriesNumber",
+          "side",
+          "startDate",
+          "subTitle",
+          "title",
+          "translator"
+        ]
       },
       "BatchState": {
         "type": "string",

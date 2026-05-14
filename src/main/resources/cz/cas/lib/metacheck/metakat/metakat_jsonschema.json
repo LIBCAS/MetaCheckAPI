@@ -157,6 +157,37 @@
           ],
           "default": null,
           "title": "Keywords"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "pageIndexStart": {
+              "type": "integer"
+            },
+            "pageIndexEnd": {
+              "type": "integer"
+            },
+            "title": {
+              "type": "string"
+            },
+            "author": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "abstract": {
+              "type": "string"
+            },
+            "keywords": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       },
       "required": [
@@ -285,6 +316,28 @@
           ],
           "default": null,
           "title": "Partnumber"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "pageIndexStart": {
+              "type": "integer"
+            },
+            "pageIndexEnd": {
+              "type": "integer"
+            },
+            "title": {
+              "type": "string"
+            },
+            "subTitle": {
+              "type": "string"
+            },
+            "partNumber": {
+              "type": "string"
+            }
+          }
         }
       },
       "required": [
@@ -578,6 +631,40 @@
           ],
           "default": null,
           "title": "Redaktor"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "partNumber": {
+              "type": "string"
+            },
+            "dateIssued": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "subTitle": {
+              "type": "string"
+            },
+            "placeTerm": {
+              "type": "string"
+            },
+            "publisher": {
+              "type": "string"
+            },
+            "manufacturePublisher": {
+              "type": "string"
+            },
+            "manufacturePlaceTerm": {
+              "type": "string"
+            },
+            "redaktor": {
+              "type": "string"
+            }
+          }
         }
       },
       "required": [
@@ -702,6 +789,25 @@
           ],
           "default": null,
           "title": "Side"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "pageIndex": {
+              "type": "integer"
+            },
+            "pageNumber": {
+              "type": "string"
+            },
+            "pageType": {
+              "$ref": "#/$defs/PageType"
+            },
+            "side": {
+              "$ref": "#/$defs/PageSideType"
+            }
+          }
         }
       },
       "required": [
@@ -925,6 +1031,34 @@
           ],
           "default": null,
           "title": "Placeterm"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "subTitle": {
+              "type": "string"
+            },
+            "partNumber": {
+              "type": "string"
+            },
+            "dateIssued": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "publisher": {
+              "type": "string"
+            },
+            "placeTerm": {
+              "type": "string"
+            }
+          }
         }
       },
       "required": [
@@ -1021,6 +1155,19 @@
           ],
           "default": null,
           "title": "Subtitle"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "subTitle": {
+              "type": "string"
+            }
+          }
         }
       },
       "required": [
@@ -1545,6 +1692,67 @@
           ],
           "default": null,
           "title": "Seriesnumber"
+        },
+        "editedByMetacheck": {
+          "title": "Edited in Metacheck",
+          "type": ["object", null],
+          "additionalProperties": false,
+          "properties": {
+            "partNumber": {
+              "type": "string"
+            },
+            "partName": {
+              "type": "string"
+            },
+            "dateIssued": {
+              "type": "string"
+            },
+            "startDate": {
+              "type": "string"
+            },
+            "endDate": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "subTitle": {
+              "type": "string"
+            },
+            "edition": {
+              "type": "string"
+            },
+            "placeTerm": {
+              "type": "string"
+            },
+            "publisher": {
+              "type": "string"
+            },
+            "manufacturePublisher": {
+              "type": "string"
+            },
+            "manufacturePlaceTerm": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "illustrator": {
+              "type": "string"
+            },
+            "translator": {
+              "type": "string"
+            },
+            "editor": {
+              "type": "string"
+            },
+            "seriesName": {
+              "type": "string"
+            },
+            "seriesNumber": {
+              "type": "string"
+            }
+          }
         }
       },
       "required": [

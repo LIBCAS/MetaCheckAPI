@@ -45,13 +45,21 @@ public final class MetacheckConfiguration {
     private static final String PROPERTY_FILE_ALTO_EXTENSION = "file.altoExtension";
     private static final String PROPERTY_FILE_OCR_EXTENSION = "file.ocrExtension";
 
-    private static final String PROPERTY_REQUIRED_ARTICLE_ELEMENTS = "metacheck.requiredArticleElements";
-    private static final String PROPERTY_REQUIRED_CHAPTER_ELEMENTS = "metacheck.requiredChapterElements";
-    private static final String PROPERTY_REQUIRED_ISSUE_ELEMENTS = "metacheck.requiredIssueElements";
-    private static final String PROPERTY_REQUIRED_PAGE_ELEMENTS = "metacheck.requiredPageElements";
-    private static final String PROPERTY_REQUIRED_SUPPLEMENT_ELEMENTS = "metacheck.requiredSupplementElements";
-    private static final String PROPERTY_REQUIRED_TITLE_ELEMENTS = "metacheck.requiredTitleElements";
-    private static final String PROPERTY_REQUIRED_VOLUME_ELEMENTS = "metacheck.requiredVolumeElements";
+    private static final String PROPERTY_ELEMENTS_ARTICLE = "metacheck.elements.article";
+    private static final String PROPERTY_ELEMENTS_CHAPTER = "metacheck.elements.chapter";
+    private static final String PROPERTY_ELEMENTS_ISSUE = "metacheck.elements.issue";
+    private static final String PROPERTY_ELEMENTS_PAGE = "metacheck.elements.page";
+    private static final String PROPERTY_ELEMENTS_SUPPLEMENT = "metacheck.elements.supplement";
+    private static final String PROPERTY_ELEMENTS_TITLE = "metacheck.elements.title";
+    private static final String PROPERTY_ELEMENTS_VOLUME = "metacheck.elements.volume";
+
+    public static final String PROPERTY_ELEMENTS_ARTICLE_DEFAULT = "pageIndexStart, pageIndexEnd, title, author, abstract, keywords";
+    public static final String PROPERTY_ELEMENTS_CHAPTER_DEFAULT = "pageIndexStart, pageIndexEnd, title, subTitle, partNumber";
+    public static final String PROPERTY_ELEMENTS_ISSUE_DEFAULT = "partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor";
+    public static final String PROPERTY_ELEMENTS_PAGE_DEFAULT = "pageIndex, pageNumber, pageType, side";
+    public static final String PROPERTY_ELEMENTS_SUPPLEMENT_DEFAULT = "title, subTitle, partNumber, dateIssued, author, publisher, placeTerm";
+    public static final String PROPERTY_ELEMENTS_TITLE_DEFAULT = "title, subTitle";
+    public static final String PROPERTY_ELEMENTS_VOLUME_DEFAULT = "partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber";
 
     private static final String DEFAULT_TEMPLATE_RESOURCE =
             "cz/cas/lib/metacheck/config/metacheck.cfg.template";
@@ -139,42 +147,42 @@ public final class MetacheckConfiguration {
         return getInt(PROPERTY_METAKAT_POLL_TIMEOUT_MS, 3_600_000);
     }
 
-    public List<String> getRequiredArticleElements() {
-        String value = getString(PROPERTY_REQUIRED_ARTICLE_ELEMENTS, "pageIndexStart, pageIndexEnd, title, author, abstract, keywords");
-        return getRequiredElements(value);
+    public List<String> getElementsArticle() {
+        String value = getString(PROPERTY_ELEMENTS_ARTICLE, PROPERTY_ELEMENTS_ARTICLE_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    public List<String> getRequiredChapterElements() {
-        String value = getString(PROPERTY_REQUIRED_CHAPTER_ELEMENTS, "pageIndexStart, pageIndexEnd, title, subTitle, partNumber");
-        return getRequiredElements(value);
+    public List<String> getElementsChapter() {
+        String value = getString(PROPERTY_ELEMENTS_CHAPTER, PROPERTY_ELEMENTS_CHAPTER_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    public List<String> getRequiredIssueElements() {
-        String value = getString(PROPERTY_REQUIRED_ISSUE_ELEMENTS, "partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor");
-        return getRequiredElements(value);
+    public List<String> getElementsIssue() {
+        String value = getString(PROPERTY_ELEMENTS_ISSUE, PROPERTY_ELEMENTS_ISSUE_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    public List<String> getRequiredPageElements() {
-        String value = getString(PROPERTY_REQUIRED_PAGE_ELEMENTS, "pageIndex, pageNumber, pageType, side");
-        return getRequiredElements(value);
+    public List<String> getElementsPage() {
+        String value = getString(PROPERTY_ELEMENTS_PAGE, PROPERTY_ELEMENTS_PAGE_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    public List<String> getRequiredSupplementElements() {
-        String value = getString(PROPERTY_REQUIRED_SUPPLEMENT_ELEMENTS, "title, subTitle, partNumber, dateIssued, author, publisher, placeTerm");
-        return getRequiredElements(value);
+    public List<String> getElementsSupplement() {
+        String value = getString(PROPERTY_ELEMENTS_SUPPLEMENT, PROPERTY_ELEMENTS_SUPPLEMENT_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    public List<String> getRequiredTitleElements() {
-        String value = getString(PROPERTY_REQUIRED_TITLE_ELEMENTS, "title, subTitle");
-        return getRequiredElements(value);
+    public List<String> getElementsTitle() {
+        String value = getString(PROPERTY_ELEMENTS_TITLE, PROPERTY_ELEMENTS_TITLE_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    public List<String> getRequiredVolumeElements() {
-        String value = getString(PROPERTY_REQUIRED_VOLUME_ELEMENTS, "partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber");
-        return getRequiredElements(value);
+    public List<String> getElementsVolume() {
+        String value = getString(PROPERTY_ELEMENTS_VOLUME, PROPERTY_ELEMENTS_VOLUME_DEFAULT);
+        return getValuesAsList(value);
     }
 
-    private List<String> getRequiredElements(String value) {
+    public List<String> getValuesAsList(String value) {
         if (value == null || value.isBlank()) {
             return List.of();
         }

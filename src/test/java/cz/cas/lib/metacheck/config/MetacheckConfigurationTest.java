@@ -67,16 +67,16 @@ class MetacheckConfigurationTest {
     }
 
     @Test
-    void pageRequiredElementsAreParsedFromCommaSeparatedConfiguration() throws Exception {
+    void pageAllElementsAreParsedFromCommaSeparatedConfiguration() throws Exception {
         Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
-                "metacheck.requiredPageElements=pageIndex, pageNumber ,pageType, side,,\n");
+                "metacheck.elements.page=pageIndex, pageNumber ,pageType, side,,\n");
 
         MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
                 MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
         ));
 
         assertEquals(List.of("pageIndex", "pageNumber", "pageType", "side"),
-                config.getRequiredPageElements());
+                config.getElementsPage());
     }
 
     @Test

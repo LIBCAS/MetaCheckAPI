@@ -25,7 +25,7 @@ public class RestConfig {
     public static final String CREATE_TO_PARAM = "createDateTo";
     public static final String UPDATED_FROM_PARAM = "updateDateFrom";
     public static final String UPDATED_TO_PARAM = "updateDateTo";
-    public static final String OBJECT_UUID_PARAM = "pid";
+    public static final String OBJECT_PID_PARAM = "pid";
     public static final String OBJECT_JSON_METADATA_PARAM = "metadata";
 
     public static final String PAGE_START_ROW = "_startRow";

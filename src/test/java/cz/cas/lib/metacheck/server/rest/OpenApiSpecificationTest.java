@@ -113,6 +113,69 @@ class OpenApiSpecificationTest {
         assertEquals("#/components/schemas/ObjectInfo", responseSchema.getJSONObject("items").getString("$ref"));
     }
 
+    @Test
+    void objectMetadataDocumentsRequiredParametersAndMetadataResponse() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object/metadata")
+                .getJSONObject("get");
+
+        String parameters = get.getJSONArray("parameters").toString();
+        assertTrue(parameters.contains("ObjectBatchId"));
+        assertTrue(parameters.contains("ObjectPid"));
+
+        assertEquals("#/components/schemas/MetadataResponse", get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
+
+        JSONObject schemas = loadSpec().getJSONObject("components").getJSONObject("schemas");
+        assertTrue(schemas.has("MetadataResponse"));
+        assertTrue(schemas.has("ElementInfo"));
+        assertTrue(schemas.has("ElementInfoType"));
+        assertTrue(schemas.getJSONObject("ElementInfoType").getJSONArray("enum").toString().contains("pageNumber"));
+
+        JSONObject pid = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("parameters")
+                .getJSONObject("ObjectPid");
+        assertEquals("pid", pid.getString("name"));
+    }
+
+    @Test
+    void objectMetadataPostDocumentsFormEncodedMetadataResponse() throws Exception {
+        JSONObject post = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object/metadata")
+                .getJSONObject("post");
+
+        assertEquals("updateObjectMetadata", post.getString("operationId"));
+        assertTrue(post.getString("description").contains("editedByMetacheck"));
+        assertEquals("#/components/schemas/UpdateObjectMetadataForm", post.getJSONObject("requestBody")
+                .getJSONObject("content")
+                .getJSONObject("application/x-www-form-urlencoded")
+                .getJSONObject("schema")
+                .getString("$ref"));
+        assertEquals("#/components/schemas/MetadataResponse", post.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
+
+        JSONObject form = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("UpdateObjectMetadataForm");
+        assertTrue(form.getJSONArray("required").toString().contains("metadata"));
+        assertEquals("#/components/schemas/MetadataResponse", form.getJSONObject("properties")
+                .getJSONObject("metadata")
+                .getJSONObject("contentSchema")
+                .getString("$ref"));
+    }
+
     private static JSONObject loadSpec() throws Exception {
         String resource = "cz/cas/lib/metacheck/server/rest/metacheck_openapi.json";
         try (InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(resource)) {

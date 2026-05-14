@@ -20,10 +20,10 @@ file.imageExtension=.full.jpg
 file.altoExtension=.xml
 file.ocrExtension=.txt
 
-metacheck.requiredArticleElements=pageIndexStart, pageIndexEnd, title, author, abstract, keywords
-metacheck.requiredChapterElements=pageIndexStart, pageIndexEnd, title, subTitle, partNumber
-metacheck.requiredIssueElements=partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor
-metacheck.requiredPageElements=pageIndex, pageNumber, pageType, side
-metacheck.requiredSupplementElements=title, subTitle, partNumber, dateIssued, author, publisher, placeTerm
-metacheck.requiredTitleElements=title, subTitle
-metacheck.requiredVolumeElements=partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber
+metacheck.elements.article=pageIndexStart, pageIndexEnd, title, author, abstract, keywords
+metacheck.elements.chapter=pageIndexStart, pageIndexEnd, title, subTitle, partNumber
+metacheck.elements.issue=partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor
+metacheck.elements.page=pageIndex, pageNumber, pageType, side
+metacheck.elements.supplement=title, subTitle, partNumber, dateIssued, author, publisher, placeTerm
+metacheck.elements.title=title, subTitle
+metacheck.elements.volume=partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber
