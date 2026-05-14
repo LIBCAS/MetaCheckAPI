@@ -159,7 +159,7 @@
           "Batch"
         ],
         "summary": "Delete batches",
-        "description": "Smaze batche odpovidajici filtru. Alespon jeden z parametru id, state nebo proarcBatchId musi byt zadan.",
+        "description": "Smaze batche odpovidajici filtru. Alespon jeden z parametru batchId, state nebo proarcBatchId musi byt zadan.",
         "operationId": "deleteBatches",
         "parameters": [
           {
@@ -244,12 +244,51 @@
           }
         }
       }
+    },
+    "/object": {
+      "get": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "List objects from batch metakat.json",
+        "description": "Vrati seznam objektu ve tvaru uuid/model pro batch ve stavu GENERATED, EDITING nebo EDITED. Soubor metakat.json se nacita ze slozky batche relativni od appHome.",
+        "operationId": "listObjects",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ObjectBatchId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Objects found in metakat.json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObjectInfo"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
     }
   },
   "components": {
     "parameters": {
       "BatchId": {
-        "name": "id",
+        "name": "batchId",
         "in": "query",
         "required": false,
         "schema": {
@@ -257,8 +296,18 @@
           "format": "int32"
         }
       },
+      "ObjectBatchId": {
+        "name": "batchId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "description": "ID batche. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED."
+      },
       "BatchIds": {
-        "name": "id",
+        "name": "batchId",
         "in": "query",
         "required": false,
         "style": "form",
@@ -270,7 +319,7 @@
             "format": "int32"
           }
         },
-        "description": "Opakovatelny query parametr, napriklad ?id=1&id=2."
+        "description": "Opakovatelny query parametr, napriklad ?batchId=1&batchId=2."
       },
       "BatchState": {
         "name": "state",
@@ -455,7 +504,7 @@
       "Batch": {
         "type": "object",
         "properties": {
-          "id": {
+          "batchId": {
             "type": [
               "integer",
               "null"
@@ -528,6 +577,24 @@
           }
         }
       },
+      "ObjectInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uuid",
+          "model"
+        ],
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID objektu bez prefixu uuid:."
+          },
+          "model": {
+            "type": "string",
+            "description": "Model objektu z metakat.json."
+          }
+        }
+      },
       "BatchState": {
         "type": "string",
         "enum": [
@@ -585,6 +652,16 @@
       "NotFound": {
         "description": "Resource not found."
       },
+      "Conflict": {
+        "description": "Resource is not in a state that allows this operation.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ServiceUnavailable": {
         "description": "Application is not ready or process scheduling failed.",
         "content": {
@@ -603,6 +680,9 @@
     },
     {
       "name": "Batch"
+    },
+    {
+      "name": "Object"
     }
   ]
 }

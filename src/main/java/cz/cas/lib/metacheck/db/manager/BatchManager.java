@@ -5,6 +5,8 @@ import cz.cas.lib.metacheck.db.dao.DaoFactory;
 import cz.cas.lib.metacheck.db.dao.Transaction;
 import cz.cas.lib.metacheck.db.filter.BatchFilter;
 import cz.cas.lib.metacheck.db.model.Batch;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.LocalDateTime;
@@ -80,7 +82,7 @@ public class BatchManager {
         }
     }
 
-    public List<Batch> findBatch(BatchFilter filter) {
+    public List<Batch> findBatches(BatchFilter filter) {
         Objects.requireNonNull(filter, "filter must not be null");
 
         BatchDao dao = daos.createBatchDao();
@@ -93,6 +95,17 @@ public class BatchManager {
         } finally {
             tx.close();
         }
+    }
+
+    public Batch findBatch(Integer batchId) {
+        List<Batch> batches = findBatches(BatchFilter.builder()
+                .id(List.of(batchId))
+                .limit(1)
+                .build());
+        if (batches.isEmpty()) {
+            throw new WebApplicationException("Batch not found: " + batchId, Response.Status.NOT_FOUND);
+        }
+        return batches.get(0);
     }
 
     public int getBatchesCount(BatchFilter filter) {

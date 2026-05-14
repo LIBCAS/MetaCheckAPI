@@ -1,5 +1,6 @@
-package cz.cas.lib.metacheck.metacut;
+package cz.cas.lib.metacheck.metakat;
 
+import cz.cas.lib.metacheck.process.AbstractHttpClient;
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -25,9 +26,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Client/operator for MetaCut (MetaKat) API.
+ * Client/operator for MetaKat API.
  */
-public class MetacutOperator extends AbstractHttpClient {
+public class MetakatOperator extends AbstractHttpClient {
 
     public static final String STATE_DONE = "done";
 
@@ -36,7 +37,7 @@ public class MetacutOperator extends AbstractHttpClient {
 
     private final String apiKey;
 
-    public MetacutOperator(String baseUrl, String apiKey) {
+    public MetakatOperator(String baseUrl, String apiKey) {
         super(trimTrailingSlash(baseUrl));
         this.apiKey = Objects.requireNonNull(apiKey, "apiKey");
     }
@@ -283,7 +284,7 @@ public class MetacutOperator extends AbstractHttpClient {
                 throw new IOException("File does not exist or is not a regular file: " + file);
             }
 
-            String boundary = "----MetacutBoundary" + UUID.randomUUID().toString().replace("-", "");
+            String boundary = "----MetakatBoundary" + UUID.randomUUID().toString().replace("-", "");
             String filename = file.getFileName().toString();
             this.prefix = List.of(
                     "--" + boundary,

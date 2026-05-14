@@ -1,4 +1,4 @@
-package cz.cas.lib.metacheck.metacut;
+package cz.cas.lib.metacheck.process;
 
 import java.io.Closeable;
 import java.io.FilterInputStream;
@@ -107,7 +107,7 @@ public abstract class AbstractHttpClient implements Closeable {
             throw new IOException("Response entity is null");
         }
 
-        // Získáme InputStream jen jednou
+        // ZĂ­skĂˇme InputStream jen jednou
         InputStream contentStream = entity.getContent();
 
         return new FilterInputStream(contentStream) {

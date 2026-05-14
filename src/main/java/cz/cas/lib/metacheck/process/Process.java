@@ -4,6 +4,7 @@ import cz.cas.lib.metacheck.db.filter.BatchFilter;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
+import cz.cas.lib.metacheck.metakat.MetakatBatchProcessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -65,7 +66,7 @@ public final class Process implements Runnable {
                 .orderBy("createDate")
                 .orderSort("asc")
                 .build();
-        return batchManager.findBatch(filter);
+        return batchManager.findBatches(filter);
     }
 
     @Override
@@ -90,7 +91,7 @@ public final class Process implements Runnable {
 
     private static BatchProcessor defaultProcessor(BatchManager batchManager) {
         try {
-            return new MetacutBatchProcessor(
+            return new MetakatBatchProcessor(
                     MetacheckConfigurationFactory.getInstance().defaultInstance(),
                     batchManager
             );

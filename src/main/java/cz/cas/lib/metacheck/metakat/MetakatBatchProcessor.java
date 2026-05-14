@@ -1,15 +1,13 @@
-package cz.cas.lib.metacheck.process;
+package cz.cas.lib.metacheck.metakat;
 
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
-import cz.cas.lib.metacheck.metacut.MetacutOperator;
-import cz.cas.lib.metacheck.server.rest.Utils;
+import cz.cas.lib.metacheck.process.BatchProcessor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
@@ -26,24 +24,27 @@ import org.apache.logging.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-public class MetacutBatchProcessor implements BatchProcessor {
+import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.RESULT_JSON;
+import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.RESULT_ZIP;
+import static cz.cas.lib.metacheck.utils.Utils.resolveFolderPath;
+import static cz.cas.lib.metacheck.utils.Utils.resolveImageFolderPath;
 
-    private static final Logger LOG = LogManager.getLogger(MetacutBatchProcessor.class);
-    private static final String RESULT_ZIP = "metacut-result.zip";
-    private static final String RESULT_JSON = "metakat.json";
+public class MetakatBatchProcessor implements BatchProcessor {
+
+    private static final Logger LOG = LogManager.getLogger(MetakatBatchProcessor.class);
 
     private final MetacheckConfiguration config;
     private final BatchManager batchManager;
-    private final BiFunction<String, String, MetacutOperator> operatorFactory;
+    private final BiFunction<String, String, MetakatOperator> operatorFactory;
 
-    public MetacutBatchProcessor(MetacheckConfiguration config, BatchManager batchManager) {
-        this(config, batchManager, MetacutOperator::new);
+    public MetakatBatchProcessor(MetacheckConfiguration config, BatchManager batchManager) {
+        this(config, batchManager, MetakatOperator::new);
     }
 
-    MetacutBatchProcessor(
+    MetakatBatchProcessor(
             MetacheckConfiguration config,
             BatchManager batchManager,
-            BiFunction<String, String, MetacutOperator> operatorFactory
+            BiFunction<String, String, MetakatOperator> operatorFactory
     ) {
         this.config = Objects.requireNonNull(config, "config must not be null");
         this.batchManager = Objects.requireNonNull(batchManager, "batchManager must not be null");
@@ -54,87 +55,53 @@ public class MetacutBatchProcessor implements BatchProcessor {
     public void process(Batch batch) throws Exception {
         BatchProcessor.pathRequired().process(batch);
 
-        Path batchFolder = resolveBatchFolder(batch.getPath());
+        Path batchFolder = resolveFolderPath(batch.getPath());
         if (!Files.isDirectory(batchFolder)) {
             throw new IOException("Batch folder does not exist: " + batchFolder);
         }
 
-        Path imageFolder = resolveImageFolder(batchFolder);
+        Path imageFolder = resolveImageFolderPath(batchFolder);
 
         String imageExtension = config.getFileImageExtension();
         String altoExtension = config.getFileAltoExtension();
-        String ocrExtension = config.getFileOcrExtension();
 
         List<Path> images = listFilesByExtension(imageFolder, imageExtension);
         List<Path> altoFiles = listFilesByExtension(batchFolder, altoExtension);
-        List<Path> ocrFiles = listFilesByExtension(batchFolder, ocrExtension);
 
         if (images.isEmpty()) {
             throw new IOException("No image files with extension " + imageExtension + " found in " + imageFolder);
         }
 
         update(batch, "Found " + images.size() + " image(s), " + altoFiles.size()
-                + " ALTO file(s), " + ocrFiles.size() + " OCR text file(s).");
+                + " ALTO file(s).");
 
-        try (MetacutOperator metacut = operatorFactory.apply(config.getMetacutBaseUrl(), config.getMetacutApiKey())) {
+        try (MetakatOperator metakat = operatorFactory.apply(config.getMetakatBaseUrl(), config.getMetakatApiKey())) {
             JSONArray jobImages = toJobImages(images);
-            JSONObject job = metacut.createJob(jobImages, false, !altoFiles.isEmpty());
+            JSONObject job = metakat.createJob(jobImages, false, !altoFiles.isEmpty());
             String jobId = job.getString("id");
 
-            update(batch, "MetaCut job created: " + jobId);
-            update(batch, "Uploading images to MetaCut job " + jobId);
-            uploadFiles(batch, metacut, jobId, images, batchFolder, imageExtension, altoExtension);
-            update(batch, "Uploaded " + images.size() + " image(s) to MetaCut job " + jobId);
+            update(batch, "MetaKat job created: " + jobId);
+            update(batch, "Uploading images to MetaKat job " + jobId);
+            uploadFiles(batch, metakat, jobId, images, batchFolder, imageExtension, altoExtension);
+            update(batch, "Uploaded " + images.size() + " image(s) to MetaKat job " + jobId);
 
-            update(batch, "Waiting for MetaCut job " + jobId + " to finish");
-            waitUntilDone(batch, metacut, jobId);
+            update(batch, "Waiting for MetaKat job " + jobId + " to finish");
+            waitUntilDone(batch, metakat, jobId);
             Path resultZip = imageFolder.resolve(RESULT_ZIP);
-            update(batch, "Downloading MetaCut result for job " + jobId);
-            try (InputStream result = metacut.downloadResultIfDone(jobId)) {
+            update(batch, "Downloading MetaKat result for job " + jobId);
+            try (InputStream result = metakat.downloadResultIfDone(jobId)) {
                 Files.copy(result, resultZip, StandardCopyOption.REPLACE_EXISTING);
             }
 
             unzip(resultZip, imageFolder);
             copyResultJson(imageFolder, batchFolder);
-            update(batch, "MetaCut result downloaded and copied to " + batchFolder.resolve(RESULT_JSON));
+            update(batch, "MetaKat result downloaded and copied to " + batchFolder.resolve(RESULT_JSON));
         }
-    }
-
-    private Path resolveBatchFolder(String batchPath) throws IOException {
-        Path appHome = config.getConfigHome().toAbsolutePath().normalize();
-        Path configuredPath = Paths.get(batchPath);
-        Path batchFolder = configuredPath.isAbsolute()
-                ? configuredPath.toAbsolutePath().normalize()
-                : appHome.resolve(configuredPath).normalize();
-
-        if (!batchFolder.startsWith(appHome)) {
-            throw new IOException("Batch folder must be inside appHome: " + batchPath);
-        }
-        return Utils.resolveFolderLink(batchFolder);
-    }
-
-    private Path resolveImageFolder(Path batchFolder) throws IOException {
-        if (!config.isProarcConnected()) {
-            LOG.info("ProArc is not connected, processing directly in batch folder: {}", batchFolder);
-            return batchFolder;
-        }
-
-        Path configured = Paths.get(config.getProarcImportFolder());
-        Path importFolder = configured.isAbsolute()
-                ? configured.toAbsolutePath().normalize()
-                : batchFolder.resolve(configured).normalize();
-        importFolder = Utils.resolveFolderLink(importFolder);
-        if (!Files.isDirectory(importFolder)) {
-            LOG.info("ProArc import folder not found, processing images directly in batch folder: {}", importFolder);
-            return batchFolder;
-        }
-        LOG.info("Processing images from ProArc import folder: {}", importFolder);
-        return importFolder;
     }
 
     private void uploadFiles(
             Batch batch,
-            MetacutOperator metacut,
+            MetakatOperator metakat,
             String jobId,
             List<Path> images,
             Path altoFolder,
@@ -144,36 +111,36 @@ public class MetacutBatchProcessor implements BatchProcessor {
         for (int i = 0; i < images.size(); i++) {
             Path image = images.get(i);
             String imageName = image.getFileName().toString();
-            metacut.uploadImage(jobId, imageName, image);
+            metakat.uploadImage(jobId, imageName, image);
 
             Optional<Path> alto = siblingWithExtension(image, altoFolder, imageExtension, altoExtension);
             if (alto.isPresent()) {
-                metacut.uploadAltoXml(jobId, imageName, alto.get());
+                metakat.uploadAltoXml(jobId, imageName, alto.get());
             }
 
-            LOG.info("Uploaded {}/{} image(s) to MetaCut job {}", i + 1, images.size(), jobId);
+            LOG.info("Uploaded {}/{} image(s) to MetaKat job {}", i + 1, images.size(), jobId);
         }
     }
 
-    private void waitUntilDone(Batch batch, MetacutOperator metacut, String jobId) throws IOException, InterruptedException {
-        long interval = config.getMetacutPollIntervalMs();
-        long timeout = config.getMetacutPollTimeoutMs();
+    private void waitUntilDone(Batch batch, MetakatOperator metakat, String jobId) throws IOException, InterruptedException {
+        long interval = config.getMetakatPollIntervalMs();
+        long timeout = config.getMetakatPollTimeoutMs();
         long deadline = System.currentTimeMillis() + timeout;
 
         while (true) {
-            JSONObject job = metacut.getJob(jobId);
+            JSONObject job = metakat.getJob(jobId);
             String state = job.getString("state");
             double progress = job.optDouble("progress", 0.0);
-            LOG.info("MetaCut job {} state={}, progress={}", jobId, state, progress);
+            LOG.info("MetaKat job {} state={}, progress={}", jobId, state, progress);
 
-            if (MetacutOperator.STATE_DONE.equals(state)) {
+            if (MetakatOperator.STATE_DONE.equals(state)) {
                 return;
             }
             if ("error".equals(state) || "cancelled".equals(state) || "failed".equals(state)) {
-                throw new IOException("MetaCut job " + jobId + " ended with state: " + state);
+                throw new IOException("MetaKat job " + jobId + " ended with state: " + state);
             }
             if (System.currentTimeMillis() >= deadline) {
-                throw new IOException("Timed out waiting for MetaCut job " + jobId);
+                throw new IOException("Timed out waiting for MetaKat job " + jobId);
             }
 
             Thread.sleep(Math.max(1000, interval));
@@ -216,7 +183,7 @@ public class MetacutBatchProcessor implements BatchProcessor {
     private JSONArray toJobImages(List<Path> images) {
         JSONArray result = new JSONArray();
         for (int i = 0; i < images.size(); i++) {
-            result.put(MetacutOperator.image(images.get(i).getFileName().toString(), i));
+            result.put(MetakatOperator.image(images.get(i).getFileName().toString(), i));
         }
         return result;
     }

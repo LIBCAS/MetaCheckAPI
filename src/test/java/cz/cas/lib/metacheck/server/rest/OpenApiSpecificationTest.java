@@ -22,6 +22,7 @@ class OpenApiSpecificationTest {
         assertTrue(paths.has("/application"));
         assertTrue(paths.has("/batch"));
         assertTrue(paths.has("/batch/folder"));
+        assertTrue(paths.has("/object"));
         assertFalse(paths.has("/rest/v1/batch"));
         assertFalse(paths.has("/swagger/openapi.json"));
     }
@@ -38,6 +39,12 @@ class OpenApiSpecificationTest {
                 .has("application/x-www-form-urlencoded"));
         assertTrue(post.getString("description").contains("appHome"));
         assertTrue(post.getJSONObject("responses").has("202"));
+        assertEquals("#/components/schemas/Batch", post.getJSONObject("responses")
+                .getJSONObject("202")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
 
         JSONObject form = loadSpec()
                 .getJSONObject("components")
@@ -59,6 +66,13 @@ class OpenApiSpecificationTest {
 
         assertTrue(content.has("application/json"));
         assertFalse(content.has("application/xml"));
+
+        JSONObject batch = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("Batch");
+        assertTrue(batch.getJSONObject("properties").has("batchId"));
+        assertFalse(batch.getJSONObject("properties").has("id"));
     }
 
     @Test
@@ -71,6 +85,32 @@ class OpenApiSpecificationTest {
         String parameters = delete.getJSONArray("parameters").toString();
         assertTrue(parameters.contains("BatchIds"));
         assertTrue(parameters.contains("BatchStates"));
+
+        JSONObject batchIds = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("parameters")
+                .getJSONObject("BatchIds");
+        assertEquals("batchId", batchIds.getString("name"));
+    }
+
+    @Test
+    void objectListDocumentsRequiredBatchIdAndObjectInfoResponse() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object")
+                .getJSONObject("get");
+
+        String parameters = get.getJSONArray("parameters").toString();
+        assertTrue(parameters.contains("ObjectBatchId"));
+
+        JSONObject responseSchema = get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema");
+
+        assertEquals("array", responseSchema.getString("type"));
+        assertEquals("#/components/schemas/ObjectInfo", responseSchema.getJSONObject("items").getString("$ref"));
     }
 
     private static JSONObject loadSpec() throws Exception {

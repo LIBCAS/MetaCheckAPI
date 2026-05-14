@@ -1,4 +1,4 @@
-package cz.cas.lib.metacheck.process;
+package cz.cas.lib.metacheck.metakat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -10,7 +10,6 @@ import cz.cas.lib.metacheck.db.empireDb.EmpireConfiguration;
 import cz.cas.lib.metacheck.db.empireDb.EmpireDaoFactory;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
-import cz.cas.lib.metacheck.metacut.MetacutOperator;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -27,7 +26,7 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class MetacutBatchProcessorTest {
+class MetakatBatchProcessorTest {
 
     @TempDir
     private Path tempDir;
@@ -36,9 +35,9 @@ class MetacutBatchProcessorTest {
     void processesImagesInBatchFolderWhenProarcIsDisconnected() throws Exception {
         MetacheckConfiguration config = config("""
                 proarc.connected=false
-                metacut.baseUrl=http://metacut.example
-                metacut.apiKey=test-key
-                metacut.pollIntervalMs=1
+                metakat.baseUrl=http://metakat.example
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
                 file.imageExtension=.full.jpg
                 file.altoExtension=.xml
                 file.ocrExtension=.txt
@@ -50,9 +49,9 @@ class MetacutBatchProcessorTest {
         Files.writeString(batchFolder.resolve("page_001.txt"), "ocr");
 
         Batch batch = batchManager.addNewBatch("batch", null);
-        FakeMetacutOperator operator = new FakeMetacutOperator();
+        FakeMetakatOperator operator = new FakeMetakatOperator();
 
-        new MetacutBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
+        new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
 
         assertEquals(1, operator.uploadedImages);
         assertEquals(1, operator.uploadedAlto);
@@ -67,9 +66,9 @@ class MetacutBatchProcessorTest {
         MetacheckConfiguration config = config("""
                 proarc.connected=true
                 proarc.importFolder=import
-                metacut.baseUrl=http://metacut.example
-                metacut.apiKey=test-key
-                metacut.pollIntervalMs=1
+                metakat.baseUrl=http://metakat.example
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
                 """);
         BatchManager batchManager = new BatchManager(initFactory());
         Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
@@ -79,9 +78,9 @@ class MetacutBatchProcessorTest {
         Files.writeString(batchFolder.resolve("page_001.txt"), "ocr");
 
         Batch batch = batchManager.addNewBatch("batch", null);
-        FakeMetacutOperator operator = new FakeMetacutOperator();
+        FakeMetakatOperator operator = new FakeMetakatOperator();
 
-        new MetacutBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
+        new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
 
         assertEquals(1, operator.uploadedImages);
         assertEquals(1, operator.uploadedAlto);
@@ -95,18 +94,18 @@ class MetacutBatchProcessorTest {
         MetacheckConfiguration config = config("""
                 proarc.connected=true
                 proarc.importFolder=missing-import
-                metacut.baseUrl=http://metacut.example
-                metacut.apiKey=test-key
-                metacut.pollIntervalMs=1
+                metakat.baseUrl=http://metakat.example
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
                 """);
         BatchManager batchManager = new BatchManager(initFactory());
         Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
         Files.writeString(batchFolder.resolve("page_001.full.jpg"), "image");
 
         Batch batch = batchManager.addNewBatch("batch", null);
-        FakeMetacutOperator operator = new FakeMetacutOperator();
+        FakeMetakatOperator operator = new FakeMetakatOperator();
 
-        new MetacutBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
+        new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
 
         assertEquals(1, operator.uploadedImages);
         assertTrue(Files.exists(batchFolder.resolve("metakat.json")));
@@ -116,8 +115,8 @@ class MetacutBatchProcessorTest {
     void rejectsBatchFolderOutsideAppHome() throws Exception {
         MetacheckConfiguration config = config("""
                 proarc.connected=false
-                metacut.baseUrl=http://metacut.example
-                metacut.apiKey=test-key
+                metakat.baseUrl=http://metakat.example
+                metakat.apiKey=test-key
                 """);
         BatchManager batchManager = new BatchManager(initFactory());
         Path outsideFolder = Files.createDirectory(tempDir.resolve("outside"));
@@ -125,7 +124,7 @@ class MetacutBatchProcessorTest {
         Batch batch = batchManager.addNewBatch(outsideFolder.toString(), null);
 
         assertThrows(IOException.class,
-                () -> new MetacutBatchProcessor(config, batchManager, (baseUrl, apiKey) -> new FakeMetacutOperator()).process(batch));
+                () -> new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> new FakeMetakatOperator()).process(batch));
     }
 
     private MetacheckConfiguration config(String properties) throws Exception {
@@ -148,12 +147,12 @@ class MetacutBatchProcessorTest {
         return factory;
     }
 
-    private static final class FakeMetacutOperator extends MetacutOperator {
+    private static final class FakeMetakatOperator extends MetakatOperator {
         private int uploadedImages;
         private int uploadedAlto;
 
-        private FakeMetacutOperator() {
-            super("http://metacut.example", "test-key");
+        private FakeMetakatOperator() {
+            super("http://metakat.example", "test-key");
         }
 
         @Override

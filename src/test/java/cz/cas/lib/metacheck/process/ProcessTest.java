@@ -41,7 +41,7 @@ class ProcessTest {
             dispatcher.stopNow();
         }
 
-        List<Batch> generated = batchManager.findBatch(BatchFilter.builder()
+        List<Batch> generated = batchManager.findBatches(BatchFilter.builder()
                 .state(Batch.State.GENERATED)
                 .build());
         assertTrue(generated.stream().anyMatch(found -> batch.getId().equals(found.getId())));

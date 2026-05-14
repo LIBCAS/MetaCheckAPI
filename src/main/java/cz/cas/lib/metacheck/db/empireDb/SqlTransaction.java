@@ -1,6 +1,5 @@
 package cz.cas.lib.metacheck.db.empireDb;
 
-
 import cz.cas.lib.metacheck.db.dao.Transaction;
 import java.sql.Connection;
 import java.sql.SQLException;

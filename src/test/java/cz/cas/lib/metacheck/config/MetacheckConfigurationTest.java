@@ -47,8 +47,8 @@ class MetacheckConfigurationTest {
     @Test
     void typedGettersUseSharedDefaultsAndNormalizeExtensions() throws Exception {
         Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
-                "metacut.baseUrl=http://metacut.example\n"
-                        + "metacut.apiKey=test-key\n"
+                "metakat.baseUrl=http://metakat.example\n"
+                        + "metakat.apiKey=test-key\n"
                         + "file.imageExtension=full.JPG\n");
 
         MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
@@ -59,10 +59,10 @@ class MetacheckConfigurationTest {
         assertEquals(".full.jpg", config.getFileImageExtension());
         assertEquals(".xml", config.getFileAltoExtension());
         assertEquals(".txt", config.getFileOcrExtension());
-        assertEquals(10_000, config.getMetacutPollIntervalMs());
-        assertEquals(3_600_000, config.getMetacutPollTimeoutMs());
-        assertEquals("http://metacut.example", config.getMetacutBaseUrl());
-        assertEquals("test-key", config.getMetacutApiKey());
+        assertEquals(10_000, config.getMetakatPollIntervalMs());
+        assertEquals(3_600_000, config.getMetakatPollTimeoutMs());
+        assertEquals("http://metakat.example", config.getMetakatBaseUrl());
+        assertEquals("test-key", config.getMetakatApiKey());
     }
 
     @Test

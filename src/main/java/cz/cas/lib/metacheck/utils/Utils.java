@@ -1,5 +1,8 @@
-package cz.cas.lib.metacheck.server.rest;
+package cz.cas.lib.metacheck.utils;
 
+import cz.cas.lib.metacheck.config.MetacheckConfiguration;
+import cz.cas.lib.metacheck.config.MetacheckConfigurationException;
+import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import java.io.File;
@@ -9,6 +12,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -22,7 +27,7 @@ public class Utils {
     private static final String WINDOWS_SHORTCUT_SUFFIX = ".lnk";
     private static final Pattern INVALID_PATH_CONTENT = Pattern.compile("\\.\\.|//");
 
-    protected static String validateParentPath(String parent) {
+    public static String validateParentPath(String parent) {
         if (parent == null || parent.length() == 0) {
             return null;
         }
@@ -44,14 +49,14 @@ public class Utils {
 
     }
 
-    protected static String toLikePattern(String value) {
+    public static String toLikePattern(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
         return "%" + value.trim() + "%";
     }
 
-    protected static Timestamp parseTimestamp(String value, String paramName) {
+    public static Timestamp parseTimestamp(String value, String paramName) {
         if (value == null || value.isBlank()) {
             return null;
         }
@@ -70,7 +75,7 @@ public class Utils {
         }
     }
 
-    protected static boolean isFolderOrFolderLink(java.nio.file.Path path) {
+    public static boolean isFolderOrFolderLink(java.nio.file.Path path) {
         if (Files.isDirectory(path)) {
             return true;
         }
@@ -80,6 +85,57 @@ public class Utils {
             LOG.debug("Cannot resolve folder shortcut: {}", path, ex);
             return false;
         }
+    }
+
+    public static Path resolveFolderPath(String customPath) throws IOException {
+        MetacheckConfiguration config = null;
+        try {
+            config = MetacheckConfigurationFactory.getInstance().defaultInstance();
+        } catch (MetacheckConfigurationException ex) {
+            LOG.error("Cannot get configuration: {}", ex);
+            ex.printStackTrace();
+            throw new IOException(ex.getMessage(), ex);
+        }
+        Path appHome = config.getConfigHome().toAbsolutePath().normalize();
+        Path configuredPath = Paths.get(customPath);
+        Path folder = customPath == null
+                ? appHome
+                : configuredPath.isAbsolute()
+                    ? configuredPath.toAbsolutePath().normalize()
+                    : appHome.resolve(configuredPath).normalize();
+
+        if (!folder.startsWith(appHome)) {
+            throw new IOException("Folder must be inside appHome: " + folder);
+        }
+        return Utils.resolveFolderLink(folder);
+    }
+
+    public static Path resolveImageFolderPath(Path batchFolder) throws IOException {
+        MetacheckConfiguration config = null;
+        try {
+            config = MetacheckConfigurationFactory.getInstance().defaultInstance();
+        } catch (MetacheckConfigurationException ex) {
+            LOG.error("Cannot get configuration: {}", ex);
+            ex.printStackTrace();
+            throw new IOException(ex.getMessage(), ex);
+        }
+
+        if (!config.isProarcConnected()) {
+            LOG.info("ProArc is not connected, processing directly in batch folder: {}", batchFolder);
+            return batchFolder;
+        }
+
+        Path configured = Paths.get(config.getProarcImportFolder());
+        Path importFolder = configured.isAbsolute()
+                ? configured.toAbsolutePath().normalize()
+                : batchFolder.resolve(configured).normalize();
+        importFolder = Utils.resolveFolderLink(importFolder);
+        if (!Files.isDirectory(importFolder)) {
+            LOG.info("ProArc import folder not found, processing images directly in batch folder: {}", importFolder);
+            return batchFolder;
+        }
+        LOG.info("Processing images from ProArc import folder: {}", importFolder);
+        return importFolder;
     }
 
     public static java.nio.file.Path resolveFolderLink(java.nio.file.Path path) throws IOException {
@@ -187,7 +243,7 @@ public class Utils {
         return base + File.separator + suffix;
     }
 
-    protected static String toResponsePath(String parentPath, java.nio.file.Path childPath) {
+    public static String toResponsePath(String parentPath, java.nio.file.Path childPath) {
         String childName = childPath.getFileName().toString();
         if (parentPath == null || parentPath.isBlank()) {
             return childName;

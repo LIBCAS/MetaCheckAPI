@@ -9,20 +9,19 @@ public class RestConfig {
 
     public static final String URL_PATH_APPLICATION = "application";
     public static final String URL_PATH_BATCH = "batch";
-    public static final String URL_PATH_OPENAPI = "openapi";
-
+    public static final String URL_PATH_OBJECT = "object";
     public static final String URL_PATH_FOLDER = "folder";
-    public static final String IMPORT_FOLDER_PARENT_PARAM = "parentFolder";
 
-    public static final String BATCH_ID = "id";
-    public static final String BATCH_STATE = "state";
-    public static final String BATCH_PATH = "path";
-    public static final String BATCH_LOG = "log";
-    public static final String BATCH_PROARC_BATCH_ID = "proarcBatchId";
-    public static final String BATCH_CREATE_FROM = "createDateFrom";
-    public static final String BATCH_CREATE_TO = "createDateTo";
-    public static final String BATCH_UPDATED_FROM = "updateDateFrom";
-    public static final String BATCH_UPDATED_TO = "updateDateTo";
+    public static final String PARENT_FOLDER_PARAM = "parentFolder";
+    public static final String BATCH_ID_PARAM = "batchId";
+    public static final String STATE_PARAM = "state";
+    public static final String FOLDER_PARAM = "path";
+    public static final String LOG_PARAM = "log";
+    public static final String PROARC_BATCH_ID_PARAM = "proarcBatchId";
+    public static final String CREATE_FROM_PARAM = "createDateFrom";
+    public static final String CREATE_TO_PARAM = "createDateTo";
+    public static final String UPDATED_FROM_PARAM = "updateDateFrom";
+    public static final String UPDATED_TO_PARAM = "updateDateTo";
 
     public static final String PAGE_START_ROW = "_startRow";
     public static final String PAGE_SIZE = "_size";

@@ -39,9 +39,24 @@ public class ApplicationResource {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    public ApplicationInfo getApplicationInfo() {
-        ApplicationInfo applicationInfo = new ApplicationInfo();
+    public ApplicationInfoResponse getApplicationInfo() {
+        ApplicationInfoResponse applicationInfo = new ApplicationInfoResponse();
         applicationInfo.init(appConfig);
         return applicationInfo;
+    }
+
+    public class ApplicationInfoResponse{
+
+        public String applicationName;
+        public String version;
+        public String database;
+        public String status;
+
+        public void init(MetacheckConfiguration applicationInfo) {
+            this.applicationName = applicationInfo.getApplicationName();
+            this.version = getClass().getPackage().getImplementationVersion();
+            this.database = "POSTGRES";
+            this.status = applicationInfo.getApplicationStatus();
+        }
     }
 }

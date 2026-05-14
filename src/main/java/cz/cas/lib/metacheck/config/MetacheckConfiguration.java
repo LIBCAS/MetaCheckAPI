@@ -31,13 +31,15 @@ public final class MetacheckConfiguration {
     public static final String PROPERTY_APPLICATION_STATUS = "metacheck.application.status";
     public static final String PROPERTY_PROARC_CONNECTED = "proarc.connected";
     public static final String PROPERTY_PROARC_IMPORT_FOLDER = "proarc.importFolder";
-    public static final String PROPERTY_METACUT_BASE_URL = "metacut.baseUrl";
-    public static final String PROPERTY_METACUT_API_KEY = "metacut.apiKey";
+
+    public static final String PROPERTY_METAKAT_BASE_URL = "metakat.baseUrl";
+    public static final String PROPERTY_METAKAT_API_KEY = "metakat.apiKey";
+    public static final String PROPERTY_METAKAT_POLL_INTERVAL_MS = "metakat.pollIntervalMs";
+    public static final String PROPERTY_METAKAT_POLL_TIMEOUT_MS = "metakat.pollTimeoutMs";
+
     public static final String PROPERTY_FILE_IMAGE_EXTENSION = "file.imageExtension";
     public static final String PROPERTY_FILE_ALTO_EXTENSION = "file.altoExtension";
     public static final String PROPERTY_FILE_OCR_EXTENSION = "file.ocrExtension";
-    public static final String PROPERTY_METACUT_POLL_INTERVAL_MS = "metacut.pollIntervalMs";
-    public static final String PROPERTY_METACUT_POLL_TIMEOUT_MS = "metacut.pollTimeoutMs";
 
     private static final Logger LOG = LogManager.getLogger(MetacheckConfiguration.class);
     private static final String DEFAULT_TEMPLATE_RESOURCE =
@@ -98,12 +100,12 @@ public final class MetacheckConfiguration {
         return getString(PROPERTY_PROARC_IMPORT_FOLDER, "proarc_import");
     }
 
-    public String getMetacutBaseUrl() {
-        return getString(PROPERTY_METACUT_BASE_URL, "https://metakat.smart.lib.cas.cz");
+    public String getMetakatBaseUrl() {
+        return getString(PROPERTY_METAKAT_BASE_URL, "https://metakat.smart.lib.cas.cz");
     }
 
-    public String getMetacutApiKey() {
-        return requiredString(PROPERTY_METACUT_API_KEY);
+    public String getMetakatApiKey() {
+        return requiredString(PROPERTY_METAKAT_API_KEY);
     }
 
     public String getFileImageExtension() {
@@ -118,12 +120,12 @@ public final class MetacheckConfiguration {
         return getFileExtension(PROPERTY_FILE_OCR_EXTENSION, ".txt");
     }
 
-    public int getMetacutPollIntervalMs() {
-        return getInt(PROPERTY_METACUT_POLL_INTERVAL_MS, 10_000);
+    public int getMetakatPollIntervalMs() {
+        return getInt(PROPERTY_METAKAT_POLL_INTERVAL_MS, 10_000);
     }
 
-    public int getMetacutPollTimeoutMs() {
-        return getInt(PROPERTY_METACUT_POLL_TIMEOUT_MS, 3_600_000);
+    public int getMetakatPollTimeoutMs() {
+        return getInt(PROPERTY_METAKAT_POLL_TIMEOUT_MS, 3_600_000);
     }
 
     public void copyConfigTemplate() throws MetacheckConfigurationException {
