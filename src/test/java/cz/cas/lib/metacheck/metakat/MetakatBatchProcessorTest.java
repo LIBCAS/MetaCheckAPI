@@ -57,7 +57,7 @@ class MetakatBatchProcessorTest {
         assertEquals(1, operator.uploadedAlto);
         assertTrue(Files.exists(batchFolder.resolve("metakat.json")));
         assertEquals("{\"ok\":true}", Files.readString(batchFolder.resolve("metakat.json")));
-        assertTrue(batch.getLog().contains("Found 1 image(s), 1 ALTO file(s), 1 OCR text file(s)."));
+        assertTrue(batch.getLog().contains("Found 1 image(s), 1 ALTO file(s)."));
         assertTrue(batch.getLog().contains(System.lineSeparator()));
     }
 
@@ -86,7 +86,7 @@ class MetakatBatchProcessorTest {
         assertEquals(1, operator.uploadedAlto);
         assertTrue(Files.exists(importFolder.resolve("metakat.json")));
         assertTrue(Files.exists(batchFolder.resolve("metakat.json")));
-        assertTrue(batch.getLog().contains("Found 1 image(s), 1 ALTO file(s), 1 OCR text file(s)."));
+        assertTrue(batch.getLog().contains("Found 1 image(s), 1 ALTO file(s)."));
     }
 
     @Test

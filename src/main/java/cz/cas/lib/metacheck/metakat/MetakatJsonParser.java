@@ -1,5 +1,6 @@
 package cz.cas.lib.metacheck.metakat;
 
+import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,10 +13,89 @@ public class MetakatJsonParser {
     protected static final String RESULT_ZIP = "metakat-result.zip";
     public static final String RESULT_JSON = "metakat.json";
 
+    private final MetacheckConfiguration appConfig;
+
+    public MetakatJsonParser(MetacheckConfiguration appConfig) {
+        this.appConfig = appConfig;
+    }
+
     public List<ObjectInfo> extractObjects(JSONObject metakat) {
+        JSONArray elements = metakat.optJSONArray("elements");
+        if (elements != null) {
+            return extractElements(elements);
+        }
+
         Map<String, ObjectInfo> result = new LinkedHashMap<>();
         collectObjects(metakat, result);
         return new ArrayList<>(result.values());
+    }
+
+    private List<ObjectInfo> extractElements(JSONArray elements) {
+        Map<String, ObjectInfo> result = new LinkedHashMap<>();
+        for (int i = 0; i < elements.length(); i++) {
+            Object item = elements.get(i);
+            if (item instanceof JSONObject element) {
+                addElementInfo(element, result);
+            }
+        }
+        return new ArrayList<>(result.values());
+    }
+
+    private void addElementInfo(JSONObject element, Map<String, ObjectInfo> result) {
+        String uuid = normalizeUuid(element.optString("id", null));
+        String model = element.optString("type", null);
+
+        if (uuid == null || model == null || model.isBlank()) {
+            return;
+        }
+
+        double percentage = 0.0;
+
+        switch (model) {
+            case "article":
+                percentage = countPercentage(element, appConfig.getRequiredArticleElements());
+                break;
+            case "chapter":
+                percentage = countPercentage(element, appConfig.getRequiredChapterElements());
+                break;
+            case "issue":
+                percentage = countPercentage(element, appConfig.getRequiredIssueElements());
+                break;
+            case "page":
+                percentage = countPercentage(element, appConfig.getRequiredPageElements());
+                break;
+            case "supplement":
+                percentage = countPercentage(element, appConfig.getRequiredSupplementElements());
+                break;
+            case "title":
+                percentage = countPercentage(element, appConfig.getRequiredTitleElements());
+                break;
+            case "volume":
+                percentage = countPercentage(element, appConfig.getRequiredVolumeElements());
+                break;
+            default:
+                percentage = 0.0;
+        }
+        result.putIfAbsent(uuid, new ObjectInfo(uuid, model, percentage));
+    }
+
+    private double countPercentage(JSONObject element, List<String> keys) {
+        Double result = null;
+        for (String key : keys) {
+            Object value = element.opt(key);
+            if (!(value instanceof JSONArray array)) {
+                return 0.0;
+            }
+            if (array.length() < 2 || array.isNull(1)) {
+                return 0.0;
+            }
+            double percentage = array.optDouble(1, Double.NaN);
+            if (Double.isNaN(percentage)) {
+                return 0.0;
+            }
+            result = result == null ? percentage : Math.min(result, percentage);
+        }
+        return result == null ? 0.0 : result;
     }
 
     private static void collectObjects(Object value, Map<String, ObjectInfo> result) {
@@ -41,7 +121,7 @@ public class MetakatJsonParser {
         if (uuid == null || model == null || model.isBlank()) {
             return;
         }
-        result.putIfAbsent(uuid, new ObjectInfo(uuid, model));
+        result.putIfAbsent(uuid, new ObjectInfo(uuid, model, 0.0));
     }
 
     private static String normalizeUuid(String value) {
@@ -58,13 +138,15 @@ public class MetakatJsonParser {
     public static class ObjectInfo {
         public String uuid;
         public String model;
+        public double percentage;
 
         public ObjectInfo() {
         }
 
-        public ObjectInfo(String uuid, String model) {
+        public ObjectInfo(String uuid, String model, double percentage) {
             this.uuid = uuid;
             this.model = model;
+            this.percentage = percentage;
         }
     }
 }

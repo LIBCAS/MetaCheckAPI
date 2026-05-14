@@ -88,21 +88,21 @@ public class Utils {
     }
 
     public static Path resolveFolderPath(String customPath) throws IOException {
-        MetacheckConfiguration config = null;
-        try {
-            config = MetacheckConfigurationFactory.getInstance().defaultInstance();
-        } catch (MetacheckConfigurationException ex) {
-            LOG.error("Cannot get configuration: {}", ex);
-            ex.printStackTrace();
-            throw new IOException(ex.getMessage(), ex);
-        }
+        MetacheckConfiguration config = defaultConfiguration();
+        return resolveFolderPath(config, customPath);
+    }
+
+    public static Path resolveFolderPath(MetacheckConfiguration config, String customPath) throws IOException {
         Path appHome = config.getConfigHome().toAbsolutePath().normalize();
-        Path configuredPath = Paths.get(customPath);
-        Path folder = customPath == null
-                ? appHome
-                : configuredPath.isAbsolute()
+        Path folder;
+        if (customPath == null) {
+            folder = appHome;
+        } else {
+            Path configuredPath = Paths.get(customPath);
+            folder = configuredPath.isAbsolute()
                     ? configuredPath.toAbsolutePath().normalize()
                     : appHome.resolve(configuredPath).normalize();
+        }
 
         if (!folder.startsWith(appHome)) {
             throw new IOException("Folder must be inside appHome: " + folder);
@@ -111,15 +111,11 @@ public class Utils {
     }
 
     public static Path resolveImageFolderPath(Path batchFolder) throws IOException {
-        MetacheckConfiguration config = null;
-        try {
-            config = MetacheckConfigurationFactory.getInstance().defaultInstance();
-        } catch (MetacheckConfigurationException ex) {
-            LOG.error("Cannot get configuration: {}", ex);
-            ex.printStackTrace();
-            throw new IOException(ex.getMessage(), ex);
-        }
+        MetacheckConfiguration config = defaultConfiguration();
+        return resolveImageFolderPath(config, batchFolder);
+    }
 
+    public static Path resolveImageFolderPath(MetacheckConfiguration config, Path batchFolder) throws IOException {
         if (!config.isProarcConnected()) {
             LOG.info("ProArc is not connected, processing directly in batch folder: {}", batchFolder);
             return batchFolder;
@@ -136,6 +132,16 @@ public class Utils {
         }
         LOG.info("Processing images from ProArc import folder: {}", importFolder);
         return importFolder;
+    }
+
+    private static MetacheckConfiguration defaultConfiguration() throws IOException {
+        try {
+            return MetacheckConfigurationFactory.getInstance().defaultInstance();
+        } catch (MetacheckConfigurationException ex) {
+            LOG.error("Cannot get configuration: {}", ex);
+            ex.printStackTrace();
+            throw new IOException(ex.getMessage(), ex);
+        }
     }
 
     public static java.nio.file.Path resolveFolderLink(java.nio.file.Path path) throws IOException {

@@ -55,12 +55,12 @@ public class MetakatBatchProcessor implements BatchProcessor {
     public void process(Batch batch) throws Exception {
         BatchProcessor.pathRequired().process(batch);
 
-        Path batchFolder = resolveFolderPath(batch.getPath());
+        Path batchFolder = resolveFolderPath(config, batch.getPath());
         if (!Files.isDirectory(batchFolder)) {
             throw new IOException("Batch folder does not exist: " + batchFolder);
         }
 
-        Path imageFolder = resolveImageFolderPath(batchFolder);
+        Path imageFolder = resolveImageFolderPath(config, batchFolder);
 
         String imageExtension = config.getFileImageExtension();
         String altoExtension = config.getFileAltoExtension();

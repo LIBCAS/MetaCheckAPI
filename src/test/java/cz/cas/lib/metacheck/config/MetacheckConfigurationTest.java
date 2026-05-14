@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,6 +64,19 @@ class MetacheckConfigurationTest {
         assertEquals(3_600_000, config.getMetakatPollTimeoutMs());
         assertEquals("http://metakat.example", config.getMetakatBaseUrl());
         assertEquals("test-key", config.getMetakatApiKey());
+    }
+
+    @Test
+    void pageRequiredElementsAreParsedFromCommaSeparatedConfiguration() throws Exception {
+        Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
+                "metacheck.requiredPageElements=pageIndex, pageNumber ,pageType, side,,\n");
+
+        MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
+                MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
+        ));
+
+        assertEquals(List.of("pageIndex", "pageNumber", "pageType", "side"),
+                config.getRequiredPageElements());
     }
 
     @Test

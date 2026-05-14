@@ -10,7 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -20,6 +22,8 @@ import org.apache.logging.log4j.Logger;
 
 public final class MetacheckConfiguration {
 
+    private static final Logger LOG = LogManager.getLogger(MetacheckConfiguration.class);
+
     public static final String PROPERTY_USER_HOME = "user.home";
     public static final String PROPERTY_APP_HOME = "metacheck.home";
     public static final String ENV_APP_HOME = "METACHECK_HOME";
@@ -28,20 +32,27 @@ public final class MetacheckConfiguration {
     public static final String TEMPLATE_FILE_NAME = CONFIG_FILE_NAME + ".template";
 
     public static final String PROPERTY_APPLICATION_NAME = "metacheck.application.name";
-    public static final String PROPERTY_APPLICATION_STATUS = "metacheck.application.status";
-    public static final String PROPERTY_PROARC_CONNECTED = "proarc.connected";
-    public static final String PROPERTY_PROARC_IMPORT_FOLDER = "proarc.importFolder";
+    private static final String PROPERTY_APPLICATION_STATUS = "metacheck.application.status";
+    private static final String PROPERTY_PROARC_CONNECTED = "proarc.connected";
+    private static final String PROPERTY_PROARC_IMPORT_FOLDER = "proarc.importFolder";
 
-    public static final String PROPERTY_METAKAT_BASE_URL = "metakat.baseUrl";
-    public static final String PROPERTY_METAKAT_API_KEY = "metakat.apiKey";
-    public static final String PROPERTY_METAKAT_POLL_INTERVAL_MS = "metakat.pollIntervalMs";
-    public static final String PROPERTY_METAKAT_POLL_TIMEOUT_MS = "metakat.pollTimeoutMs";
+    private static final String PROPERTY_METAKAT_BASE_URL = "metakat.baseUrl";
+    private static final String PROPERTY_METAKAT_API_KEY = "metakat.apiKey";
+    private static final String PROPERTY_METAKAT_POLL_INTERVAL_MS = "metakat.pollIntervalMs";
+    private static final String PROPERTY_METAKAT_POLL_TIMEOUT_MS = "metakat.pollTimeoutMs";
 
-    public static final String PROPERTY_FILE_IMAGE_EXTENSION = "file.imageExtension";
-    public static final String PROPERTY_FILE_ALTO_EXTENSION = "file.altoExtension";
-    public static final String PROPERTY_FILE_OCR_EXTENSION = "file.ocrExtension";
+    private static final String PROPERTY_FILE_IMAGE_EXTENSION = "file.imageExtension";
+    private static final String PROPERTY_FILE_ALTO_EXTENSION = "file.altoExtension";
+    private static final String PROPERTY_FILE_OCR_EXTENSION = "file.ocrExtension";
 
-    private static final Logger LOG = LogManager.getLogger(MetacheckConfiguration.class);
+    private static final String PROPERTY_REQUIRED_ARTICLE_ELEMENTS = "metacheck.requiredArticleElements";
+    private static final String PROPERTY_REQUIRED_CHAPTER_ELEMENTS = "metacheck.requiredChapterElements";
+    private static final String PROPERTY_REQUIRED_ISSUE_ELEMENTS = "metacheck.requiredIssueElements";
+    private static final String PROPERTY_REQUIRED_PAGE_ELEMENTS = "metacheck.requiredPageElements";
+    private static final String PROPERTY_REQUIRED_SUPPLEMENT_ELEMENTS = "metacheck.requiredSupplementElements";
+    private static final String PROPERTY_REQUIRED_TITLE_ELEMENTS = "metacheck.requiredTitleElements";
+    private static final String PROPERTY_REQUIRED_VOLUME_ELEMENTS = "metacheck.requiredVolumeElements";
+
     private static final String DEFAULT_TEMPLATE_RESOURCE =
             "cz/cas/lib/metacheck/config/metacheck.cfg.template";
 
@@ -126,6 +137,51 @@ public final class MetacheckConfiguration {
 
     public int getMetakatPollTimeoutMs() {
         return getInt(PROPERTY_METAKAT_POLL_TIMEOUT_MS, 3_600_000);
+    }
+
+    public List<String> getRequiredArticleElements() {
+        String value = getString(PROPERTY_REQUIRED_ARTICLE_ELEMENTS, "pageIndexStart, pageIndexEnd, title, author, abstract, keywords");
+        return getRequiredElements(value);
+    }
+
+    public List<String> getRequiredChapterElements() {
+        String value = getString(PROPERTY_REQUIRED_CHAPTER_ELEMENTS, "pageIndexStart, pageIndexEnd, title, subTitle, partNumber");
+        return getRequiredElements(value);
+    }
+
+    public List<String> getRequiredIssueElements() {
+        String value = getString(PROPERTY_REQUIRED_ISSUE_ELEMENTS, "partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor");
+        return getRequiredElements(value);
+    }
+
+    public List<String> getRequiredPageElements() {
+        String value = getString(PROPERTY_REQUIRED_PAGE_ELEMENTS, "pageIndex, pageNumber, pageType, side");
+        return getRequiredElements(value);
+    }
+
+    public List<String> getRequiredSupplementElements() {
+        String value = getString(PROPERTY_REQUIRED_SUPPLEMENT_ELEMENTS, "title, subTitle, partNumber, dateIssued, author, publisher, placeTerm");
+        return getRequiredElements(value);
+    }
+
+    public List<String> getRequiredTitleElements() {
+        String value = getString(PROPERTY_REQUIRED_TITLE_ELEMENTS, "title, subTitle");
+        return getRequiredElements(value);
+    }
+
+    public List<String> getRequiredVolumeElements() {
+        String value = getString(PROPERTY_REQUIRED_VOLUME_ELEMENTS, "partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber");
+        return getRequiredElements(value);
+    }
+
+    private List<String> getRequiredElements(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(element -> !element.isEmpty())
+                .toList();
     }
 
     public void copyConfigTemplate() throws MetacheckConfigurationException {

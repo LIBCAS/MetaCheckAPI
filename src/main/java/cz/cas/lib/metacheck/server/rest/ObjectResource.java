@@ -9,7 +9,9 @@ import cz.cas.lib.metacheck.metakat.MetakatJsonParser;
 import cz.cas.lib.metacheck.metakat.MetakatJsonParser.ObjectInfo;
 import cz.cas.lib.metacheck.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
@@ -43,7 +45,7 @@ public class ObjectResource {
     ) throws MetacheckConfigurationException {
         this.appConfig = MetacheckConfigurationFactory.getInstance().defaultInstance();
         this.batchManager = BatchManager.getInstance();
-        this.metakatJsonParser = new MetakatJsonParser();
+        this.metakatJsonParser = new MetakatJsonParser(appConfig);
     }
 
     @GET
@@ -83,5 +85,9 @@ public class ObjectResource {
 
     private static boolean isAllowedState(Batch.State state) {
         return state == Batch.State.GENERATED || state == Batch.State.EDITING || state == Batch.State.EDITED;
+    }
+
+    private static boolean isAllowedState4Editing(Batch.State state) {
+        return state == Batch.State.GENERATED || state == Batch.State.EDITING;
     }
 }
