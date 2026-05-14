@@ -361,6 +361,103 @@
           }
         }
       }
+    },
+    "/object/alto": {
+      "get": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "Get object ALTO XML from batch folder",
+        "description": "Vrati obsah ALTO XML souboru pro objekt podle pid. Soubor se dohleda pres metakat.json, page_to_image_mapping a koncovky file.imageExtension/file.altoExtension z konfigurace. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "operationId": "getObjectAlto",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ObjectBatchId"
+          },
+          {
+            "$ref": "#/components/parameters/ObjectPid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ALTO XML file content.",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/object/image": {
+      "get": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "Get object image from batch folder",
+        "description": "Vrati obrazek pro objekt podle pid. Nazev souboru se dohleda pres metakat.json a page_to_image_mapping. Pokud je ProArc pripojeny, soubor se hleda v import slozce ProArcu uvnitr batch slozky; jinak primo v batch slozce. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "operationId": "getObjectImage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ObjectBatchId"
+          },
+          {
+            "$ref": "#/components/parameters/ObjectPid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Object image file content.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/tiff": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -393,6 +490,16 @@
           "format": "uuid"
         },
         "description": "PID objektu z metakat.json, bez prefixu uuid:."
+      },
+      "ObjectUuid": {
+        "name": "uuid",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "UUID objektu z metakat.json."
       },
       "BatchIds": {
         "name": "batchId",

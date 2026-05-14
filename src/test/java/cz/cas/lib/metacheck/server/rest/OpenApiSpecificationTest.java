@@ -23,6 +23,8 @@ class OpenApiSpecificationTest {
         assertTrue(paths.has("/batch"));
         assertTrue(paths.has("/batch/folder"));
         assertTrue(paths.has("/object"));
+        assertTrue(paths.has("/object/alto"));
+        assertTrue(paths.has("/object/image"));
         assertFalse(paths.has("/rest/v1/batch"));
         assertFalse(paths.has("/swagger/openapi.json"));
     }
@@ -174,6 +176,51 @@ class OpenApiSpecificationTest {
                 .getJSONObject("metadata")
                 .getJSONObject("contentSchema")
                 .getString("$ref"));
+    }
+
+    @Test
+    void objectAltoDocumentsPidParameterAndXmlResponse() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object/alto")
+                .getJSONObject("get");
+
+        String parameters = get.getJSONArray("parameters").toString();
+        assertTrue(parameters.contains("ObjectBatchId"));
+        assertTrue(parameters.contains("ObjectPid"));
+        assertEquals("getObjectAlto", get.getString("operationId"));
+
+        assertTrue(get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .has("application/xml"));
+
+        JSONObject pid = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("parameters")
+                .getJSONObject("ObjectPid");
+        assertEquals("pid", pid.getString("name"));
+    }
+
+    @Test
+    void objectImageDocumentsPidParameterAndBinaryResponse() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object/image")
+                .getJSONObject("get");
+
+        String parameters = get.getJSONArray("parameters").toString();
+        assertTrue(parameters.contains("ObjectBatchId"));
+        assertTrue(parameters.contains("ObjectPid"));
+        assertEquals("getObjectImage", get.getString("operationId"));
+
+        JSONObject content = get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content");
+        assertTrue(content.has("image/jpeg"));
+        assertEquals("binary", content.getJSONObject("image/jpeg")
+                .getJSONObject("schema")
+                .getString("format"));
     }
 
     private static JSONObject loadSpec() throws Exception {

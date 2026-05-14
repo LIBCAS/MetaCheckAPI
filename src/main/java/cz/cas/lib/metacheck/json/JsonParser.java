@@ -58,6 +58,16 @@ public class JsonParser {
         return new ObjectResource.MetadataResponse(normalizedUuid, model, metadata);
     }
 
+    public String getImageFilename(JSONObject metakat, String uuid) {
+        JSONObject pageToImageMapping = metakat.optJSONObject("page_to_image_mapping");
+        if (pageToImageMapping == null) {
+            return null;
+        }
+
+        String imageFilename = pageToImageMapping.optString(uuid, null);
+        return imageFilename == null || imageFilename.isBlank() ? null : imageFilename;
+    }
+
     public boolean replaceMetadata(JSONObject metakat, String uuid, String json) {
         JSONObject element = findElement(metakat, uuid);
         if (element == null) {

@@ -198,6 +198,30 @@ class MetakatJsonParserTest {
     }
 
     @Test
+    void getImageFilenameReadsPageToImageMappingForElementId() throws Exception {
+        JSONObject metakat = new JSONObject("""
+                {
+                  "elements": [
+                    {
+                      "type": "page",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    }
+                  ],
+                  "page_to_image_mapping": {
+                    "33333333-3333-3333-3333-333333333333": "page0001.full.jpg"
+                  }
+                }
+                """);
+
+        String filename = new JsonParser(config()).getImageFilename(
+                metakat,
+                "33333333-3333-3333-3333-333333333333"
+        );
+
+        assertEquals("page0001.full.jpg", filename);
+    }
+
+    @Test
     void getMetadataCreatesOneResponseForEachMultiValueItem() throws Exception {
         JSONObject metakat = new JSONObject("""
                 {

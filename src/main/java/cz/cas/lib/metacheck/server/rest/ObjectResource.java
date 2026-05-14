@@ -165,6 +165,105 @@ public class ObjectResource {
         return metadata;
     }
 
+    @GET
+    @Path(RestConfig.URL_PATH_ALTO)
+    @Produces(MediaType.APPLICATION_XML)
+    public String getObjectAlto(
+            @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
+            @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
+    ) throws IOException {
+        if (batchId == null) {
+            throw new WebApplicationException("Missing required query parameter: " + RestConfig.BATCH_ID_PARAM,  Response.Status.BAD_REQUEST);
+        }
+
+        if (pid == null || pid.isBlank()) {
+            throw new WebApplicationException("Missing required query parameter: " + RestConfig.OBJECT_PID_PARAM, Response.Status.BAD_REQUEST);
+        }
+
+        Batch batch = batchManager.findBatch(batchId);
+        if (!isAllowedState(batch.getState())) {
+            throw new WebApplicationException(
+                    "Batch must be in GENERATED, EDITING or EDITED state.",
+                    Response.Status.CONFLICT
+            );
+        }
+
+        java.nio.file.Path batchFolder = resolveBatchFolder(batch);
+        java.nio.file.Path metakatJson = batchFolder.resolve(JsonParser.RESULT_JSON);
+        if (!Files.isRegularFile(metakatJson)) {
+            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
+        }
+
+        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
+        String imageFilename = metakatJsonParser.getImageFilename(metakat, pid);
+        if (imageFilename == null) {
+            throw new WebApplicationException("Image mapping not found for uuid=" + pid, Response.Status.NOT_FOUND);
+        }
+
+        String altoFilename = toAltoFilename(imageFilename);
+        java.nio.file.Path altoPath = batchFolder.resolve(altoFilename).normalize();
+        if (!altoPath.startsWith(batchFolder.normalize())) {
+            throw new WebApplicationException("Invalid ALTO filename for uuid=" + pid, Response.Status.BAD_REQUEST);
+        }
+        if (!Files.isRegularFile(altoPath)) {
+            throw new WebApplicationException("ALTO file not found for uuid=" + pid, Response.Status.NOT_FOUND);
+        }
+        return Files.readString(altoPath, StandardCharsets.UTF_8);
+    }
+
+    @GET
+    @Path(RestConfig.URL_PATH_IMAGE)
+    @Produces({"image/jpeg", "image/png", "image/tiff", MediaType.APPLICATION_OCTET_STREAM})
+    public Response getObjectImage(
+            @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
+            @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
+    ) throws IOException {
+        if (batchId == null) {
+            throw new WebApplicationException("Missing required query parameter: " + RestConfig.BATCH_ID_PARAM,  Response.Status.BAD_REQUEST);
+        }
+
+        if (pid == null || pid.isBlank()) {
+            throw new WebApplicationException("Missing required query parameter: " + RestConfig.OBJECT_PID_PARAM, Response.Status.BAD_REQUEST);
+        }
+
+        Batch batch = batchManager.findBatch(batchId);
+        if (!isAllowedState(batch.getState())) {
+            throw new WebApplicationException(
+                    "Batch must be in GENERATED, EDITING or EDITED state.",
+                    Response.Status.CONFLICT
+            );
+        }
+
+        java.nio.file.Path batchFolder = resolveBatchFolder(batch);
+        java.nio.file.Path metakatJson = batchFolder.resolve(JsonParser.RESULT_JSON);
+        if (!Files.isRegularFile(metakatJson)) {
+            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
+        }
+
+        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
+        String imageFilename = metakatJsonParser.getImageFilename(metakat, pid);
+        if (imageFilename == null) {
+            throw new WebApplicationException("Image mapping not found for pid=" + pid, Response.Status.NOT_FOUND);
+        }
+
+        java.nio.file.Path imageFolder = resolveImageFolderForRead(batchFolder);
+        java.nio.file.Path imagePath = imageFolder.resolve(imageFilename).normalize();
+        if (!imagePath.startsWith(imageFolder.normalize())) {
+            throw new WebApplicationException("Invalid image filename for pid=" + pid, Response.Status.BAD_REQUEST);
+        }
+        if (!Files.isRegularFile(imagePath)) {
+            throw new WebApplicationException("Image file not found for pid=" + pid, Response.Status.NOT_FOUND);
+        }
+
+        String mediaType = Files.probeContentType(imagePath);
+        if (mediaType == null || mediaType.isBlank()) {
+            mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
+        return Response.ok(Files.readAllBytes(imagePath), mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + imagePath.getFileName() + "\"")
+                .build();
+    }
+
     private java.nio.file.Path resolveBatchFolder(Batch batch) throws IOException {
         String batchPath = batch.getPath();
         if (batchPath == null || batchPath.isBlank()) {
@@ -172,6 +271,27 @@ public class ObjectResource {
         }
 
         return Utils.resolveFolderPath(batchPath);
+    }
+
+    private java.nio.file.Path resolveImageFolderForRead(java.nio.file.Path batchFolder) throws IOException {
+        if (!appConfig.isProarcConnected()) {
+            return batchFolder;
+        }
+
+        java.nio.file.Path configured = java.nio.file.Paths.get(appConfig.getProarcImportFolder());
+        java.nio.file.Path imageFolder = configured.isAbsolute()
+                ? configured.toAbsolutePath().normalize()
+                : batchFolder.resolve(configured).normalize();
+        return Utils.resolveFolderLink(imageFolder);
+    }
+
+    private String toAltoFilename(String imageFilename) {
+        String imageExtension = appConfig.getFileImageExtension();
+        String altoExtension = appConfig.getFileAltoExtension();
+        if (!imageFilename.toLowerCase(java.util.Locale.ROOT).endsWith(imageExtension)) {
+            throw new WebApplicationException("Image filename does not end with configured extension: " + imageExtension, Response.Status.CONFLICT);
+        }
+        return imageFilename.substring(0, imageFilename.length() - imageExtension.length()) + altoExtension;
     }
 
     private static boolean isAllowedState(Batch.State state) {
