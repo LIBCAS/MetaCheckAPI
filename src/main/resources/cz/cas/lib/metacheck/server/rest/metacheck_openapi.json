@@ -32,6 +32,9 @@
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -94,6 +97,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       },
@@ -151,6 +157,9 @@
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       },
@@ -190,6 +199,9 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -241,6 +253,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -280,6 +295,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -319,6 +337,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       },
@@ -358,6 +379,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -397,6 +421,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -455,6 +482,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -943,13 +973,51 @@
       },
       "ErrorResponse": {
         "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code",
+          "message",
+          "timestamp",
+          "details"
+        ],
         "properties": {
           "status": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "HTTP status code.",
+            "example": 400
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable application error code. For plain WebApplicationException this is the JAX-RS response status name.",
+            "example": "BAD_REQUEST"
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "Human-readable error message.",
+            "example": "Missing required query parameter: batchId"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "REST request path relative to the Jersey application.",
+            "example": "v1/object"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time when the error response was created."
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Optional structured details specific to the error.",
+            "example": {
+              "batchId": 10
+            }
           }
         }
       }
@@ -958,22 +1026,29 @@
       "BadRequest": {
         "description": "Invalid request.",
         "content": {
-          "text/plain": {
+          "application/json": {
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/ErrorResponse"
             }
           }
         }
       },
       "NotFound": {
-        "description": "Resource not found."
+        "description": "Resource not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
       },
       "Conflict": {
         "description": "Resource is not in a state that allows this operation.",
         "content": {
-          "text/plain": {
+          "application/json": {
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/ErrorResponse"
             }
           }
         }
@@ -981,9 +1056,19 @@
       "ServiceUnavailable": {
         "description": "Application is not ready or process scheduling failed.",
         "content": {
-          "text/plain": {
+          "application/json": {
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "Unexpected server error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
             }
           }
         }

@@ -223,6 +223,36 @@ class OpenApiSpecificationTest {
                 .getString("format"));
     }
 
+    @Test
+    void errorResponsesDocumentJsonApiErrorResponse() throws Exception {
+        JSONObject spec = loadSpec();
+        JSONObject error = spec.getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("ErrorResponse");
+
+        assertTrue(error.getJSONArray("required").toString().contains("code"));
+        assertTrue(error.getJSONArray("required").toString().contains("details"));
+        assertTrue(error.getJSONObject("properties").has("timestamp"));
+
+        JSONObject responses = spec.getJSONObject("components").getJSONObject("responses");
+        assertEquals("#/components/schemas/ErrorResponse", responses.getJSONObject("BadRequest")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
+        assertEquals("#/components/schemas/ErrorResponse", responses.getJSONObject("InternalServerError")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
+
+        JSONObject objectResponses = spec.getJSONObject("paths")
+                .getJSONObject("/object")
+                .getJSONObject("get")
+                .getJSONObject("responses");
+        assertEquals("#/components/responses/InternalServerError", objectResponses.getJSONObject("500").getString("$ref"));
+    }
+
     private static JSONObject loadSpec() throws Exception {
         String resource = "cz/cas/lib/metacheck/server/rest/metacheck_openapi.json";
         try (InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(resource)) {
