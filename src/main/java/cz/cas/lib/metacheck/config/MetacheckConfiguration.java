@@ -53,6 +53,8 @@ public final class MetacheckConfiguration {
     private static final String PROPERTY_ELEMENTS_TITLE = "metacheck.elements.title";
     private static final String PROPERTY_ELEMENTS_VOLUME = "metacheck.elements.volume";
 
+    public static final String PROPERTY_CLIENT_CONFIG_PATH = "metacheck.client.configPath";
+
     public static final String PROPERTY_ELEMENTS_ARTICLE_DEFAULT = "pageIndexStart, pageIndexEnd, title, author, abstract, keywords";
     public static final String PROPERTY_ELEMENTS_CHAPTER_DEFAULT = "pageIndexStart, pageIndexEnd, title, subTitle, partNumber";
     public static final String PROPERTY_ELEMENTS_ISSUE_DEFAULT = "partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor";
@@ -145,6 +147,10 @@ public final class MetacheckConfiguration {
 
     public int getMetakatPollTimeoutMs() {
         return getInt(PROPERTY_METAKAT_POLL_TIMEOUT_MS, 3_600_000);
+    }
+
+    public String getClientConfigPath() {
+        return getString(PROPERTY_CLIENT_CONFIG_PATH, "./metacheckClient.json");
     }
 
     public List<String> getElementsArticle() {

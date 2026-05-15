@@ -20,6 +20,7 @@ class OpenApiSpecificationTest {
 
         JSONObject paths = spec.getJSONObject("paths");
         assertTrue(paths.has("/application"));
+        assertTrue(paths.has("/application/clientConfig"));
         assertTrue(paths.has("/batch"));
         assertTrue(paths.has("/batch/folder"));
         assertTrue(paths.has("/object"));
@@ -54,6 +55,26 @@ class OpenApiSpecificationTest {
                 .getJSONObject("AddBatchForm");
         assertTrue(form.getJSONArray("required").toString().contains("path"));
         assertTrue(form.getJSONObject("properties").getJSONObject("path").getString("description").contains("appHome"));
+    }
+
+    @Test
+    void applicationClientConfigDocumentsJsonFileResponse() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/application/clientConfig")
+                .getJSONObject("get");
+
+        assertEquals("getClientConfig", get.getString("operationId"));
+        assertTrue(get.getString("description").contains("metacheck.client.configPath"));
+        assertEquals("object", get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("type"));
+        assertEquals("#/components/responses/NotFound", get.getJSONObject("responses")
+                .getJSONObject("404")
+                .getString("$ref"));
     }
 
     @Test

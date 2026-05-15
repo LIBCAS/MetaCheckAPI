@@ -8,6 +8,7 @@ public class RestConfig {
     public static final String URL_API_VERSION_1 = "v1";
 
     public static final String URL_PATH_APPLICATION = "application";
+    public static final String URL_PATH_CLIENT_CONFIG = "clientConfig";
     public static final String URL_PATH_BATCH = "batch";
     public static final String URL_PATH_OBJECT = "object";
     public static final String URL_PATH_FOLDER = "folder";

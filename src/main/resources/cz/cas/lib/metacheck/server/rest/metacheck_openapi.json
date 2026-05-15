@@ -39,6 +39,41 @@
         }
       }
     },
+    "/application/clientConfig": {
+      "get": {
+        "tags": [
+          "Application"
+        ],
+        "summary": "Get client configuration",
+        "description": "Vrati obsah JSON souboru z konfiguracni property `metacheck.client.configPath`. Relativni cesta se vyhodnocuje vuci appHome, absolutni cesta se pouzije primo.",
+        "operationId": "getClientConfig",
+        "responses": {
+          "200": {
+            "description": "Client configuration JSON file content.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/batch": {
       "get": {
         "tags": [
@@ -1035,6 +1070,16 @@
       },
       "NotFound": {
         "description": "Resource not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Access to the requested resource is forbidden.",
         "content": {
           "application/json": {
             "schema": {

@@ -27,3 +27,5 @@ metacheck.elements.page=pageIndex, pageNumber, pageType, side
 metacheck.elements.supplement=title, subTitle, partNumber, dateIssued, author, publisher, placeTerm
 metacheck.elements.title=title, subTitle
 metacheck.elements.volume=partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber
+
+metacheck.client.configPath=./metacheckClient.json
