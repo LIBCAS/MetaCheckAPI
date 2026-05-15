@@ -1,6 +1,5 @@
 package cz.cas.lib.metacheck.server.rest;
 
-import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationException;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
 import cz.cas.lib.metacheck.db.filter.BatchFilter;
@@ -8,6 +7,9 @@ import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
 import cz.cas.lib.metacheck.process.Process;
 import cz.cas.lib.metacheck.process.ProcessDispatcher;
+import cz.cas.lib.metacheck.server.rest.dto.BatchListResponse;
+import cz.cas.lib.metacheck.server.rest.dto.BatchResponse;
+import cz.cas.lib.metacheck.server.rest.utils.RestConfig;
 import cz.cas.lib.metacheck.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
@@ -32,17 +34,14 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import static cz.cas.lib.metacheck.utils.Utils.parseTimestamp;
-import static cz.cas.lib.metacheck.utils.Utils.resolveFolderLink;
+import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.requireNonBlankFormParam;
 import static cz.cas.lib.metacheck.utils.Utils.resolveFolderPath;
 import static cz.cas.lib.metacheck.utils.Utils.toLikePattern;
 import static cz.cas.lib.metacheck.utils.Utils.toResponsePath;
@@ -51,11 +50,9 @@ import static cz.cas.lib.metacheck.utils.Utils.validateParentPath;
 @Path(RestConfig.URL_API_VERSION_1 + "/" + RestConfig.URL_PATH_BATCH)
 public class BatchResource {
 
-    private static final Logger LOG = LogManager.getLogger(BatchResource.class);
+    private static final int DEFAULT_PAGE_SIZE = 100;
+    private static final int MAX_PAGE_SIZE = 1000;
 
-    private final MetacheckConfiguration appConfig;
-    private final Request httpRequest;
-    private final HttpHeaders httpHeaders;
     private final BatchManager batchManager;
 
     public BatchResource(
@@ -65,9 +62,7 @@ public class BatchResource {
             @Context UriInfo uriInfo,
             @Context HttpServletRequest httpRequest
     ) throws MetacheckConfigurationException {
-        this.httpRequest = request;
-        this.httpHeaders = httpHeaders;
-        this.appConfig = MetacheckConfigurationFactory.getInstance().defaultInstance();
+        MetacheckConfigurationFactory.getInstance().defaultInstance();
         this.batchManager = BatchManager.getInstance();
     }
 
@@ -115,27 +110,28 @@ public class BatchResource {
             @QueryParam(RestConfig.SORT_BY) String sortBy,
             @QueryParam(RestConfig.SORT_ORDER) String sort
     ) {
-        int normalizedStartRow = Math.max(startRow, 0);
-        int normalizedSize = normalizeBatchListSize(size);
-
-        BatchFilter countFilter = createBatchFilter(
-                batchId == null ? null : Collections.singletonList(batchId),
-                batchState == null ? null : Collections.singletonList(batchState),
-                folder, log, proarcBatchId, createFrom, createTo, updatedFrom, updatedTo,
-                0, BatchFilter.DEFAULT_LIMIT, sortBy, sort
+        BatchQuery query = new BatchQuery(
+                batchId == null ? null : List.of(batchId),
+                batchState == null ? null : List.of(batchState),
+                folder,
+                log,
+                proarcBatchId,
+                createFrom,
+                createTo,
+                updatedFrom,
+                updatedTo,
+                normalizeStartRow(startRow),
+                normalizeBatchListSize(size),
+                sortBy,
+                sort
         );
-        int total = batchManager.getBatchesCount(countFilter);
 
-        BatchFilter filter = createBatchFilter(
-                batchId == null ? null : Collections.singletonList(batchId),
-                batchState == null ? null : Collections.singletonList(batchState),
-                folder, log, proarcBatchId, createFrom, createTo, updatedFrom, updatedTo,
-                normalizedStartRow, normalizedSize, sortBy, sort
-        );
+        int total = batchManager.getBatchesCount(query.toCountFilter());
+        BatchFilter filter = query.toListFilter();
         List<Batch> batches = batchManager.findBatches(filter);
         int batchSize = batches.size();
-        int endRow = batchSize == 0 ? normalizedStartRow : normalizedStartRow + batchSize - 1;
-        return new BatchListResponse(normalizedStartRow, endRow, total, batches);
+        int endRow = batchSize == 0 ? query.offset() : query.offset() + batchSize - 1;
+        return new BatchListResponse(query.offset(), endRow, total, batches);
     }
 
     @DELETE
@@ -149,10 +145,7 @@ public class BatchResource {
             throw new WebApplicationException("Missing values in parameters.", Response.Status.BAD_REQUEST);
         }
 
-        BatchFilter filter = createBatchFilter(
-                batchIds, batchState, null, null, proarcBatchId, null, null, null, null,
-                0, BatchFilter.DEFAULT_LIMIT, null, null
-        );
+        BatchFilter filter = BatchQuery.deleteQuery(batchIds, batchState, proarcBatchId).toListFilter();
         List<Batch> batches2Delete = batchManager.findBatches(filter);
 
         if (!batches2Delete.isEmpty()) {
@@ -171,9 +164,7 @@ public class BatchResource {
             @FormParam(RestConfig.FOLDER_PARAM) @DefaultValue("") String path,
             @FormParam(RestConfig.PROARC_BATCH_ID_PARAM) Integer proarcBatchId
     ) {
-        if (path == null || path.isBlank()) {
-            throw new WebApplicationException("Batch path must not be blank.", Response.Status.BAD_REQUEST);
-        }
+        requireNonBlankFormParam(path, RestConfig.FOLDER_PARAM, "Batch path must not be blank.");
 
         Process process = Process.prepare(path, proarcBatchId, batchManager);
         Batch batch = process.getBatch();
@@ -190,81 +181,74 @@ public class BatchResource {
                 .build();
     }
 
-    private static BatchFilter createBatchFilter(
-            List<Integer> batchIds, Collection<Batch.State> batchStates, String path, String log, Integer proarcBatchId,
-            String createFrom, String createTo, String updatedFrom, String updatedTo,
-            int offset, int limit, String sortBy, String sort
-    ) {
-        return BatchFilter.builder()
-                .id(batchIds)
-                .states(batchStates)
-                .path(toLikePattern(path))
-                .log(toLikePattern(log))
-                .proarcBatchId(proarcBatchId)
-                .createDateFrom(parseTimestamp(createFrom, RestConfig.CREATE_FROM_PARAM))
-                .createDateTo(parseTimestamp(createTo, RestConfig.CREATE_TO_PARAM))
-                .updateDateFrom(parseTimestamp(updatedFrom, RestConfig.UPDATED_FROM_PARAM))
-                .updateDateTo(parseTimestamp(updatedTo, RestConfig.UPDATED_TO_PARAM))
-                .offset(offset)
-                .limit(limit)
-                .orderBy(sortBy)
-                .orderSort(sort)
-                .build();
-    }
-
     private static int normalizeBatchListSize(int size) {
-        if (size <= 0 || size > 1000) {
-            return 100;
+        if (size <= 0 || size > MAX_PAGE_SIZE) {
+            return DEFAULT_PAGE_SIZE;
         }
         return size;
     }
 
-    public static class BatchListResponse {
-        public static final int STATUS_SUCCESS = 0;
-
-        public int status;
-        public int startRow;
-        public int endRow;
-        public int total;
-        public List<BatchResponse> data;
-
-        public BatchListResponse() {
-        }
-
-        public BatchListResponse(int startRow, int endRow, int total, List<Batch> data) {
-            this.status = STATUS_SUCCESS;
-            this.startRow = startRow;
-            this.endRow = endRow;
-            this.total = total;
-            this.data = data.stream()
-                    .map(BatchResponse::from)
-                    .collect(Collectors.toList());
-        }
+    private static int normalizeStartRow(int startRow) {
+        return Math.max(startRow, 0);
     }
 
-    public static class BatchResponse {
-        public Integer batchId;
-        public java.sql.Timestamp createDate;
-        public java.sql.Timestamp updateDate;
-        public Batch.State state;
-        public Integer proarcBatchId;
-        public String path;
-        public String log;
-
-        public BatchResponse() {
+    private record BatchQuery(
+            List<Integer> batchIds,
+            Collection<Batch.State> batchStates,
+            String path,
+            String log,
+            Integer proarcBatchId,
+            String createFrom,
+            String createTo,
+            String updatedFrom,
+            String updatedTo,
+            int offset,
+            int limit,
+            String sortBy,
+            String sort
+    ) {
+        private static BatchQuery deleteQuery(List<Integer> batchIds, Collection<Batch.State> batchStates, Integer proarcBatchId) {
+            return new BatchQuery(
+                    batchIds,
+                    batchStates,
+                    null,
+                    null,
+                    proarcBatchId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    0,
+                    BatchFilter.DEFAULT_LIMIT,
+                    null,
+                    null
+            );
         }
 
-        public static BatchResponse from(Batch batch) {
-            BatchResponse response = new BatchResponse();
-            response.batchId = batch.getId();
-            response.createDate = batch.getCreateDate();
-            response.updateDate = batch.getUpdateDate();
-            response.state = batch.getState();
-            response.proarcBatchId = batch.getProarcBatchId();
-            response.path = batch.getPath();
-            response.log = batch.getLog();
-            return response;
+        private BatchFilter toCountFilter() {
+            return toFilter(0, BatchFilter.DEFAULT_LIMIT);
+        }
+
+        private BatchFilter toListFilter() {
+            return toFilter(offset, limit);
+        }
+
+        private BatchFilter toFilter(int filterOffset, int filterLimit) {
+            return BatchFilter.builder()
+                    .id(batchIds)
+                    .states(batchStates)
+                    .path(toLikePattern(path))
+                    .log(toLikePattern(log))
+                    .proarcBatchId(proarcBatchId)
+                    .createDateFrom(parseTimestamp(createFrom, RestConfig.CREATE_FROM_PARAM))
+                    .createDateTo(parseTimestamp(createTo, RestConfig.CREATE_TO_PARAM))
+                    .updateDateFrom(parseTimestamp(updatedFrom, RestConfig.UPDATED_FROM_PARAM))
+                    .updateDateTo(parseTimestamp(updatedTo, RestConfig.UPDATED_TO_PARAM))
+                    .offset(filterOffset)
+                    .limit(filterLimit)
+                    .orderBy(sortBy)
+                    .orderSort(sort)
+                    .build();
         }
     }
-
 }

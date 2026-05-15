@@ -3,6 +3,9 @@ package cz.cas.lib.metacheck.server.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cz.cas.lib.metacheck.server.rest.utils.ApiErrorResponse;
+import cz.cas.lib.metacheck.server.rest.utils.ApiException;
+import cz.cas.lib.metacheck.server.rest.utils.ApiExceptionMapper;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;

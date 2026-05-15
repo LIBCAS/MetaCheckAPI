@@ -7,8 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
-import cz.cas.lib.metacheck.json.JsonParser;
-import cz.cas.lib.metacheck.server.rest.ObjectResource;
+import cz.cas.lib.metacheck.server.rest.dto.ElementInfoType;
+import cz.cas.lib.metacheck.server.rest.dto.MetadataResponse;
+import cz.cas.lib.metacheck.server.rest.dto.ObjectInfoResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -59,7 +60,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        List<ObjectResource.ObjectInfoResponse> objects = new JsonParser(config()).extractObjects(metakat);
+        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
 
         assertEquals(3, objects.size());
         assertEquals("11111111-1111-1111-1111-111111111111", objects.get(0).uuid);
@@ -91,7 +92,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        List<ObjectResource.ObjectInfoResponse> objects = new JsonParser(config()).extractObjects(metakat);
+        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
 
         assertEquals(1, objects.size());
         assertEquals(0.0, objects.get(0).percentage);
@@ -121,7 +122,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        List<ObjectResource.ObjectInfoResponse> objects = new JsonParser(config()).extractObjects(metakat);
+        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
 
         assertEquals(1, objects.size());
         assertEquals(0.76, objects.get(0).percentage);
@@ -155,7 +156,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        List<ObjectResource.ObjectInfoResponse> objects = new JsonParser(config()).extractObjects(metakat);
+        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
 
         assertEquals(2, objects.size());
         assertEquals("11111111-1111-1111-1111-111111111111", objects.get(0).uuid);
@@ -183,7 +184,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        ObjectResource.MetadataResponse metadata = new JsonParser(config()).getMetadata(
+        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
                 metakat,
                 "33333333-3333-3333-3333-333333333333"
         );
@@ -191,10 +192,10 @@ class MetakatJsonParserTest {
         assertEquals("33333333-3333-3333-3333-333333333333", metadata.uuid);
         assertEquals("page", metadata.model);
         assertEquals(4, metadata.elementsInfoResponse.size());
-        assertElement(metadata, ObjectResource.ElementInfoType.pageIndex, "1", null);
-        assertElement(metadata, ObjectResource.ElementInfoType.pageNumber, "1", "0.82");
-        assertElement(metadata, ObjectResource.ElementInfoType.pageType, "NormalPage", "0.76");
-        assertElement(metadata, ObjectResource.ElementInfoType.side, null, null);
+        assertElement(metadata, ElementInfoType.pageIndex, "1", null);
+        assertElement(metadata, ElementInfoType.pageNumber, "1", "0.82");
+        assertElement(metadata, ElementInfoType.pageType, "NormalPage", "0.76");
+        assertElement(metadata, ElementInfoType.side, null, null);
     }
 
     @Test
@@ -213,7 +214,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        String filename = new JsonParser(config()).getImageFilename(
+        String filename = new MetakatJsonParser(config()).getImageFilename(
                 metakat,
                 "33333333-3333-3333-3333-333333333333"
         );
@@ -238,14 +239,14 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        ObjectResource.MetadataResponse metadata = new JsonParser(config()).getMetadata(
+        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
                 metakat,
                 "22222222-2222-2222-2222-222222222222"
         );
 
         assertEquals("volume", metadata.model);
-        assertElement(metadata, ObjectResource.ElementInfoType.author, "Author A", "0.91");
-        assertElement(metadata, ObjectResource.ElementInfoType.author, "Author B", "0.86");
+        assertElement(metadata, ElementInfoType.author, "Author A", "0.91");
+        assertElement(metadata, ElementInfoType.author, "Author B", "0.86");
     }
 
     @Test
@@ -263,12 +264,12 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        ObjectResource.MetadataResponse metadata = new JsonParser(config()).getMetadata(
+        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
                 metakat,
                 "44444444-4444-4444-4444-444444444444"
         );
 
-        assertElement(metadata, ObjectResource.ElementInfoType.abstrakt, "Summary", "0.71");
+        assertElement(metadata, ElementInfoType.abstrakt, "Summary", "0.71");
     }
 
     @Test
@@ -294,14 +295,14 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        ObjectResource.MetadataResponse metadata = new JsonParser(config()).getMetadata(
+        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
                 metakat,
                 "33333333-3333-3333-3333-333333333333"
         );
 
-        assertElement(metadata, ObjectResource.ElementInfoType.pageNumber, "1", "2", "0.82");
-        assertElement(metadata, ObjectResource.ElementInfoType.side, "single_page", null, "0.88");
-        assertElement(metadata, ObjectResource.ElementInfoType.pageType, "NormalPage", null, "0.76");
+        assertElement(metadata, ElementInfoType.pageNumber, "1", "2", "0.82");
+        assertElement(metadata, ElementInfoType.side, "single_page", null, "0.88");
+        assertElement(metadata, ElementInfoType.pageType, "NormalPage", null, "0.76");
     }
 
     @Test
@@ -323,7 +324,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        boolean replaced = new JsonParser(config()).replaceMetadata(
+        boolean replaced = new MetakatJsonParser(config()).replaceMetadata(
                 metakat,
                 "44444444-4444-4444-4444-444444444444",
                 """
@@ -378,7 +379,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        new JsonParser(config()).replaceMetadata(
+        new MetakatJsonParser(config()).replaceMetadata(
                 metakat,
                 "33333333-3333-3333-3333-333333333333",
                 """
@@ -424,7 +425,7 @@ class MetakatJsonParserTest {
                 }
                 """);
 
-        new JsonParser(config()).replaceMetadata(
+        new MetakatJsonParser(config()).replaceMetadata(
                 metakat,
                 "33333333-3333-3333-3333-333333333333",
                 """
@@ -447,7 +448,7 @@ class MetakatJsonParserTest {
         assertEquals("TitlePage", editedByMetacheck.getString("pageType"));
         assertEquals("left", editedByMetacheck.getString("side"));
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> new JsonParser(config()).replaceMetadata(
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> new MetakatJsonParser(config()).replaceMetadata(
                 metakat,
                 "33333333-3333-3333-3333-333333333333",
                 """
@@ -465,8 +466,8 @@ class MetakatJsonParserTest {
     }
 
     private static void assertElement(
-            ObjectResource.MetadataResponse metadata,
-            ObjectResource.ElementInfoType field,
+            MetadataResponse metadata,
+            ElementInfoType field,
             String originalValue,
             String percentage
     ) {
@@ -474,8 +475,8 @@ class MetakatJsonParserTest {
     }
 
     private static void assertElement(
-            ObjectResource.MetadataResponse metadata,
-            ObjectResource.ElementInfoType field,
+            MetadataResponse metadata,
+            ElementInfoType field,
             String originalValue,
             String editedValue,
             String percentage

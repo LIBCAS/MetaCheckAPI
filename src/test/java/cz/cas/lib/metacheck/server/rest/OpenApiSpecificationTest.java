@@ -137,6 +137,28 @@ class OpenApiSpecificationTest {
     }
 
     @Test
+    void objectPostDocumentsMarkAsDoneResponse() throws Exception {
+        JSONObject post = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object")
+                .getJSONObject("post");
+
+        assertEquals("markAsDone", post.getString("operationId"));
+        assertTrue(post.getString("description").contains("metakat_edited.json"));
+        assertEquals("#/components/schemas/MarkAsDoneForm", post.getJSONObject("requestBody")
+                .getJSONObject("content")
+                .getJSONObject("application/x-www-form-urlencoded")
+                .getJSONObject("schema")
+                .getString("$ref"));
+        assertEquals("#/components/schemas/MessageResponse", post.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
+    }
+
+    @Test
     void objectMetadataDocumentsRequiredParametersAndMetadataResponse() throws Exception {
         JSONObject get = loadSpec()
                 .getJSONObject("paths")

@@ -85,21 +85,7 @@ public class EmpireVersionDao extends EmpireDao implements VersionDao {
 
         DBCommand cmd = database.createCommand();
         cmd.select(table.id, table.datum, table.version);
-        if (filter.getId() != null) {
-            cmd.where(table.id.is(filter.getId()));
-        }
-        if (filter.getDatumFrom() != null) {
-            cmd.where(table.datum.isMoreOrEqual(filter.getDatumFrom()));
-        }
-        if (filter.getDatumTo() != null) {
-            cmd.where(table.datum.isLessOrEqual(filter.getDatumTo()));
-        }
-        if (filter.getDatum() != null) {
-            cmd.where(table.datum.is(filter.getDatum()));
-        }
-        if (filter.getVersion() != null) {
-            cmd.where(table.version.is(filter.getVersion()));
-        }
+        addWhereByFilter(cmd, filter);
 
         EmpireUtils.addOrderBy(cmd, filter.getOrderBy(), filter.getOrderSort(), table.id, true);
         DBReader reader = new DBReader();
@@ -128,21 +114,7 @@ public class EmpireVersionDao extends EmpireDao implements VersionDao {
 
         DBCommand cmd = database.createCommand();
         cmd.select(table.count());
-        if (filter.getId() != null) {
-            cmd.where(table.id.is(filter.getId()));
-        }
-        if (filter.getDatumFrom() != null) {
-            cmd.where(table.datum.isMoreOrEqual(filter.getDatumFrom()));
-        }
-        if (filter.getDatumTo() != null) {
-            cmd.where(table.datum.isLessOrEqual(filter.getDatumTo()));
-        }
-        if (filter.getDatum() != null) {
-            cmd.where(table.datum.is(filter.getDatum()));
-        }
-        if (filter.getVersion() != null) {
-            cmd.where(table.version.is(filter.getVersion()));
-        }
+        addWhereByFilter(cmd, filter);
 
         DBReader reader = new DBReader();
         try {
@@ -162,6 +134,24 @@ public class EmpireVersionDao extends EmpireDao implements VersionDao {
         DBCommand cmd = database.createCommand();
         cmd.where(table.id.is(versionId));
         database.executeDelete(table, cmd, getConnection());
+    }
+
+    private void addWhereByFilter(DBCommand cmd, VersionFilter filter) {
+        if (filter.getId() != null) {
+            cmd.where(table.id.is(filter.getId()));
+        }
+        if (filter.getDatumFrom() != null) {
+            cmd.where(table.datum.isMoreOrEqual(filter.getDatumFrom()));
+        }
+        if (filter.getDatumTo() != null) {
+            cmd.where(table.datum.isLessOrEqual(filter.getDatumTo()));
+        }
+        if (filter.getDatum() != null) {
+            cmd.where(table.datum.is(filter.getDatum()));
+        }
+        if (filter.getVersion() != null) {
+            cmd.where(table.version.is(filter.getVersion()));
+        }
     }
 
     private Optional<Version> getBeanProperties(DBRecordData record, Version existingVersion) {

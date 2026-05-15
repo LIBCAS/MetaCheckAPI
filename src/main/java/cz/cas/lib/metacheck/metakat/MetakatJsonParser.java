@@ -1,7 +1,10 @@
-package cz.cas.lib.metacheck.json;
+package cz.cas.lib.metacheck.metakat;
 
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
-import cz.cas.lib.metacheck.server.rest.ObjectResource;
+import cz.cas.lib.metacheck.server.rest.dto.ElementInfoResponse;
+import cz.cas.lib.metacheck.server.rest.dto.ElementInfoType;
+import cz.cas.lib.metacheck.server.rest.dto.MetadataResponse;
+import cz.cas.lib.metacheck.server.rest.dto.ObjectInfoResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -14,52 +17,70 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-public class JsonParser {
+public class MetakatJsonParser {
 
     public static final String RESULT_ZIP = "metakat-result.zip";
     public static final String RESULT_JSON = "metakat.json";
+    public static final String EDITED_RESULT_JSON = "metakat_edited.json";
+    public static final String FIELD_ELEMENTS_INFO_RESPONSE = "elementsInfoResponse";
+    public static final String FIELD_METADATA_FIELD = "field";
+    public static final String FIELD_METADATA_EDITED_VALUE = "editedValue";
+    private static final String FIELD_ELEMENTS = "elements";
+    private static final String FIELD_ELEMENT_ID = "id";
+    private static final String FIELD_ELEMENT_TYPE = "type";
+    private static final String FIELD_EDITED_BY_METACHECK = "editedByMetacheck";
+    private static final String FIELD_PAGE_TO_IMAGE_MAPPING = "page_to_image_mapping";
+    private static final String FIELD_ABSTRACT_JSON = "abstract";
+    private static final String FIELD_ABSTRACT_RESPONSE = "abstrakt";
+    private static final String FIELD_PAGE_INDEX = "pageIndex";
+    private static final String FIELD_PAGE_INDEX_START = "pageIndexStart";
+    private static final String FIELD_PAGE_INDEX_END = "pageIndexEnd";
+    private static final String FIELD_PAGE_TYPE = "pageType";
+    private static final String FIELD_SIDE = "side";
+    private static final String DEF_PAGE_TYPE = "PageType";
+    private static final String DEF_PAGE_SIDE_TYPE = "PageSideType";
     private static final String METAKAT_JSON_SCHEMA = "cz/cas/lib/metacheck/metakat/metakat_jsonschema.json";
     private static final Map<String, Set<String>> METAKAT_ENUM_VALUES = loadMetakatEnumValues();
 
     private final MetacheckConfiguration appConfig;
 
-    public JsonParser(MetacheckConfiguration appConfig) {
+    public MetakatJsonParser(MetacheckConfiguration appConfig) {
         this.appConfig = appConfig;
     }
 
-    public List<ObjectResource.ObjectInfoResponse> extractObjects(JSONObject metakat) {
-        JSONArray elements = metakat.optJSONArray("elements");
+    public List<ObjectInfoResponse> extractObjects(JSONObject metakat) {
+        JSONArray elements = metakat.optJSONArray(FIELD_ELEMENTS);
         if (elements != null) {
             return extractElements(elements);
         }
 
-        Map<String, ObjectResource.ObjectInfoResponse> result = new LinkedHashMap<>();
+        Map<String, ObjectInfoResponse> result = new LinkedHashMap<>();
         collectObjects(metakat, result);
         return new ArrayList<>(result.values());
     }
 
-    public ObjectResource.MetadataResponse getMetadata(JSONObject metakat, String uuid) {
+    public MetadataResponse getMetadata(JSONObject metakat, String uuid) {
         JSONObject element = findElement(metakat, uuid);
         if (element == null) {
             return null;
         }
 
-        String normalizedUuid = normalizeUuid(element.optString("id", null));
-        String model = element.optString("type", null);
+        String normalizedUuid = normalizeUuid(element.optString(FIELD_ELEMENT_ID, null));
+        String model = element.optString(FIELD_ELEMENT_TYPE, null);
         if (normalizedUuid == null || model == null || model.isBlank()) {
             return null;
         }
 
-        List<ObjectResource.ElementInfoResponse> metadata = new ArrayList<>();
-        JSONObject editedByMetacheck = element.optJSONObject("editedByMetacheck");
+        List<ElementInfoResponse> metadata = new ArrayList<>();
+        JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
         for (String field : allElementsForModel(model)) {
             addMetadataField(metadata, field, element.opt(field), editedByMetacheck);
         }
-        return new ObjectResource.MetadataResponse(normalizedUuid, model, metadata);
+        return new MetadataResponse(normalizedUuid, model, metadata);
     }
 
     public String getImageFilename(JSONObject metakat, String uuid) {
-        JSONObject pageToImageMapping = metakat.optJSONObject("page_to_image_mapping");
+        JSONObject pageToImageMapping = metakat.optJSONObject(FIELD_PAGE_TO_IMAGE_MAPPING);
         if (pageToImageMapping == null) {
             return null;
         }
@@ -75,23 +96,23 @@ public class JsonParser {
         }
 
         JSONObject metadata = new JSONObject(json);
-        JSONArray elementsInfoResponse = metadata.optJSONArray("elementsInfoResponse");
+        JSONArray elementsInfoResponse = metadata.optJSONArray(FIELD_ELEMENTS_INFO_RESPONSE);
         if (elementsInfoResponse == null) {
             return true;
         }
 
-        JSONObject editedByMetacheck = element.optJSONObject("editedByMetacheck");
+        JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
         if (editedByMetacheck == null) {
             editedByMetacheck = new JSONObject();
-            element.put("editedByMetacheck", editedByMetacheck);
+            element.put(FIELD_EDITED_BY_METACHECK, editedByMetacheck);
         }
 
         Map<String, List<Object>> editedValues = new LinkedHashMap<>();
         for (int i = 0; i < elementsInfoResponse.length(); i++) {
             Object item = elementsInfoResponse.get(i);
-            if (item instanceof JSONObject elementInfo && elementInfo.has("editedValue")) {
-                String field = responseFieldToJsonField(elementInfo.optString("field", null));
-                Object editedValue = elementInfo.opt("editedValue");
+            if (item instanceof JSONObject elementInfo && elementInfo.has(FIELD_METADATA_EDITED_VALUE)) {
+                String field = responseFieldToJsonField(elementInfo.optString(FIELD_METADATA_FIELD, null));
+                Object editedValue = elementInfo.opt(FIELD_METADATA_EDITED_VALUE);
                 if (field != null && editedValue != null && editedValue != JSONObject.NULL) {
                     editedValues.computeIfAbsent(field, ignored -> new ArrayList<>())
                             .add(editedValue);
@@ -121,14 +142,14 @@ public class JsonParser {
             return null;
         }
 
-        JSONArray elements = metakat.optJSONArray("elements");
+        JSONArray elements = metakat.optJSONArray(FIELD_ELEMENTS);
         if (elements == null) {
             return null;
         }
         for (int i = 0; i < elements.length(); i++) {
             Object item = elements.get(i);
             if (item instanceof JSONObject element
-                    && normalizedUuid.equals(normalizeUuid(element.optString("id", null)))) {
+                    && normalizedUuid.equals(normalizeUuid(element.optString(FIELD_ELEMENT_ID, null)))) {
                 return element;
             }
         }
@@ -149,7 +170,7 @@ public class JsonParser {
     }
 
     private static void addMetadataField(
-            List<ObjectResource.ElementInfoResponse> metadata,
+            List<ElementInfoResponse> metadata,
             String field,
             Object value,
             JSONObject editedByMetacheck
@@ -211,7 +232,7 @@ public class JsonParser {
     }
 
     private static boolean isIntegerField(String field) {
-        return "pageIndex".equals(field) || "pageIndexStart".equals(field) || "pageIndexEnd".equals(field);
+        return FIELD_PAGE_INDEX.equals(field) || FIELD_PAGE_INDEX_START.equals(field) || FIELD_PAGE_INDEX_END.equals(field);
     }
 
     private static void validateEditedEnumValue(String field, String value) {
@@ -219,8 +240,8 @@ public class JsonParser {
             return;
         }
         Set<String> allowedValues = switch (field) {
-            case "pageType" -> METAKAT_ENUM_VALUES.get("PageType");
-            case "side" -> METAKAT_ENUM_VALUES.get("PageSideType");
+            case FIELD_PAGE_TYPE -> METAKAT_ENUM_VALUES.get(DEF_PAGE_TYPE);
+            case FIELD_SIDE -> METAKAT_ENUM_VALUES.get(DEF_PAGE_SIDE_TYPE);
             default -> null;
         };
         if (allowedValues != null && !allowedValues.contains(value)) {
@@ -236,8 +257,8 @@ public class JsonParser {
             JSONObject schema = new JSONObject(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
             JSONObject defs = schema.getJSONObject("$defs");
             return Map.of(
-                    "PageType", enumValues(defs.getJSONObject("PageType")),
-                    "PageSideType", enumValues(defs.getJSONObject("PageSideType"))
+                    DEF_PAGE_TYPE, enumValues(defs.getJSONObject(DEF_PAGE_TYPE)),
+                    DEF_PAGE_SIDE_TYPE, enumValues(defs.getJSONObject(DEF_PAGE_SIDE_TYPE))
             );
         } catch (IOException ex) {
             throw new IllegalStateException("Cannot read resource: " + METAKAT_JSON_SCHEMA, ex);
@@ -253,8 +274,8 @@ public class JsonParser {
         return values;
     }
 
-    private static ObjectResource.ElementInfoResponse createElementInfo(String field, JSONArray value, Object editedValue) {
-        ObjectResource.ElementInfoResponse response = createElementInfo(field);
+    private static ElementInfoResponse createElementInfo(String field, JSONArray value, Object editedValue) {
+        ElementInfoResponse response = createElementInfo(field);
         if (value.length() > 0 && !value.isNull(0)) {
             response.originalValue = String.valueOf(value.get(0));
         }
@@ -265,8 +286,8 @@ public class JsonParser {
         return response;
     }
 
-    private static ObjectResource.ElementInfoResponse createElementInfo(String field, Object value, Object editedValue) {
-        ObjectResource.ElementInfoResponse response = createElementInfo(field);
+    private static ElementInfoResponse createElementInfo(String field, Object value, Object editedValue) {
+        ElementInfoResponse response = createElementInfo(field);
         if (value != null && value != JSONObject.NULL) {
             response.originalValue = String.valueOf(value);
         }
@@ -281,9 +302,9 @@ public class JsonParser {
         return String.valueOf(value);
     }
 
-    private static ObjectResource.ElementInfoResponse createElementInfo(String field) {
-        ObjectResource.ElementInfoResponse response = new ObjectResource.ElementInfoResponse();
-        response.field = ObjectResource.ElementInfoType.valueOf("abstract".equals(field) ? "abstrakt" : field);
+    private static ElementInfoResponse createElementInfo(String field) {
+        ElementInfoResponse response = new ElementInfoResponse();
+        response.field = ElementInfoType.valueOf(FIELD_ABSTRACT_JSON.equals(field) ? FIELD_ABSTRACT_RESPONSE : field);
         return response;
     }
 
@@ -291,11 +312,11 @@ public class JsonParser {
         if (field == null || field.isBlank()) {
             return null;
         }
-        return "abstrakt".equals(field) ? "abstract" : field;
+        return FIELD_ABSTRACT_RESPONSE.equals(field) ? FIELD_ABSTRACT_JSON : field;
     }
 
-    private List<ObjectResource.ObjectInfoResponse> extractElements(JSONArray elements) {
-        Map<String, ObjectResource.ObjectInfoResponse> result = new LinkedHashMap<>();
+    private List<ObjectInfoResponse> extractElements(JSONArray elements) {
+        Map<String, ObjectInfoResponse> result = new LinkedHashMap<>();
         for (int i = 0; i < elements.length(); i++) {
             Object item = elements.get(i);
             if (item instanceof JSONObject element) {
@@ -305,9 +326,9 @@ public class JsonParser {
         return new ArrayList<>(result.values());
     }
 
-    private void addElementInfo(JSONObject element, Map<String, ObjectResource.ObjectInfoResponse> result) {
-        String uuid = normalizeUuid(element.optString("id", null));
-        String model = element.optString("type", null);
+    private void addElementInfo(JSONObject element, Map<String, ObjectInfoResponse> result) {
+        String uuid = normalizeUuid(element.optString(FIELD_ELEMENT_ID, null));
+        String model = element.optString(FIELD_ELEMENT_TYPE, null);
 
         if (uuid == null || model == null || model.isBlank()) {
             return;
@@ -325,12 +346,12 @@ public class JsonParser {
             case "volume" -> countPercentage(element, appConfig.getElementsVolume());
             default -> 0.0;
         };
-        result.putIfAbsent(uuid, new ObjectResource.ObjectInfoResponse(uuid, model, percentage));
+        result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, percentage));
     }
 
     private double countPercentage(JSONObject element, List<String> keys) {
         Double result = null;
-        JSONObject editedByMetacheck = element.optJSONObject("editedByMetacheck");
+        JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
         for (String key : keys) {
             if (hasEditedValue(editedByMetacheck, key)) {
                 result = result == null ? 1.0 : Math.min(result, 1.0);
@@ -357,7 +378,7 @@ public class JsonParser {
         return editedByMetacheck != null && editedByMetacheck.has(key) && !editedByMetacheck.isNull(key);
     }
 
-    private static void collectObjects(Object value, Map<String, ObjectResource.ObjectInfoResponse> result) {
+    private static void collectObjects(Object value, Map<String, ObjectInfoResponse> result) {
         if (value instanceof JSONObject jsonObject) {
             addObjectInfo(jsonObject, result);
             for (String key : jsonObject.keySet()) {
@@ -370,7 +391,7 @@ public class JsonParser {
         }
     }
 
-    private static void addObjectInfo(JSONObject jsonObject, Map<String, ObjectResource.ObjectInfoResponse> result) {
+    private static void addObjectInfo(JSONObject jsonObject, Map<String, ObjectInfoResponse> result) {
         String uuid = normalizeUuid(jsonObject.optString("uuid", null));
         if (uuid == null) {
             uuid = normalizeUuid(jsonObject.optString("pid", null));
@@ -380,7 +401,7 @@ public class JsonParser {
         if (uuid == null || model == null || model.isBlank()) {
             return;
         }
-        result.putIfAbsent(uuid, new ObjectResource.ObjectInfoResponse(uuid, model, 0.0));
+        result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, 0.0));
     }
 
     private static String normalizeUuid(String value) {

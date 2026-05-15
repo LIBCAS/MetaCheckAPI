@@ -1,8 +1,7 @@
-package cz.cas.lib.metacheck.server.rest;
+package cz.cas.lib.metacheck.server.rest.utils;
 
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -23,17 +22,15 @@ public class ApiExceptionMapper implements ExceptionMapper<WebApplicationExcepti
                 ? Response.Status.INTERNAL_SERVER_ERROR.getStatusCode()
                 : source.getStatus();
 
-        ApiErrorResponse error = new ApiErrorResponse(
+        ApiErrorResponse error = ApiErrors.error(
                 status,
                 code(exception, status),
                 message(exception, status),
-                uriInfo == null ? null : uriInfo.getPath(),
+                uriInfo,
                 details(exception)
         );
 
-        Response.ResponseBuilder builder = Response.status(status)
-                .type(MediaType.APPLICATION_JSON_TYPE)
-                .entity(error);
+        Response.ResponseBuilder builder = ApiErrors.jsonResponse(status, error);
 
         if (source != null) {
             source.getHeaders().forEach((name, values) -> {

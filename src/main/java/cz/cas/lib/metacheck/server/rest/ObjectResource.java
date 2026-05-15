@@ -5,7 +5,13 @@ import cz.cas.lib.metacheck.config.MetacheckConfigurationException;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
-import cz.cas.lib.metacheck.json.JsonParser;
+import cz.cas.lib.metacheck.metakat.MetakatJsonParser;
+import cz.cas.lib.metacheck.server.rest.dto.MessageResponse;
+import cz.cas.lib.metacheck.server.rest.dto.MetadataResponse;
+import cz.cas.lib.metacheck.server.rest.dto.ObjectInfoResponse;
+import cz.cas.lib.metacheck.server.rest.utils.ApiException;
+import cz.cas.lib.metacheck.server.rest.utils.MetadataRequestValidator;
+import cz.cas.lib.metacheck.server.rest.utils.RestConfig;
 import cz.cas.lib.metacheck.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.FormParam;
@@ -25,19 +31,20 @@ import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import org.json.JSONArray;
-import org.json.JSONException;
+import java.util.Map;
 import org.json.JSONObject;
+
+import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.requireFormParam;
+import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.requireQueryParam;
+import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.readJsonObject;
 
 @Path(RestConfig.URL_API_VERSION_1 + "/" + RestConfig.URL_PATH_OBJECT)
 public class ObjectResource {
 
     private final MetacheckConfiguration appConfig;
     private final BatchManager batchManager;
-    private final JsonParser metakatJsonParser;
+    private final MetakatJsonParser metakatJsonParser;
 
     public ObjectResource(
             @Context Request request,
@@ -48,7 +55,7 @@ public class ObjectResource {
     ) throws MetacheckConfigurationException {
         this.appConfig = MetacheckConfigurationFactory.getInstance().defaultInstance();
         this.batchManager = BatchManager.getInstance();
-        this.metakatJsonParser = new JsonParser(appConfig);
+        this.metakatJsonParser = new MetakatJsonParser(appConfig);
     }
 
     @GET
@@ -56,25 +63,42 @@ public class ObjectResource {
     public List<ObjectInfoResponse> listObjects(
             @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId
     ) throws IOException {
-        if (batchId == null) {
-            throw new WebApplicationException("Missing required query parameter: batchId", Response.Status.BAD_REQUEST);
-        }
+        requireQueryParam(batchId, RestConfig.BATCH_ID_PARAM);
 
-        Batch batch = batchManager.findBatch(batchId);
-        if (!isAllowedState(batch.getState())) {
-            throw new WebApplicationException(
-                    "Batch must be in GENERATED, EDITING or EDITED state.",
-                    Response.Status.CONFLICT
-            );
-        }
+        JSONObject metakat = readMetakatJson(loadReadableBatch(batchId).folder(), batchId);
+        return metakatJsonParser.extractObjects(metakat);
+    }
 
-        java.nio.file.Path metakatJson = resolveBatchFolder(batch).resolve(JsonParser.RESULT_JSON);
+    @POST
+    @Produces(MediaType.APPLICATION_JSON)
+    public MessageResponse markAsDone(
+            @FormParam(RestConfig.BATCH_ID_PARAM) Integer batchId
+    ) throws IOException {
+        requireFormParam(batchId, RestConfig.BATCH_ID_PARAM);
+
+        BatchContext context = loadEditableBatch(batchId);
+        Batch batch = context.batch();
+        java.nio.file.Path batchFolder = context.folder();
+        java.nio.file.Path metakatJson = batchFolder.resolve(MetakatJsonParser.RESULT_JSON);
         if (!Files.isRegularFile(metakatJson)) {
             throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
         }
 
-        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
-        return metakatJsonParser.extractObjects(metakat);
+        java.nio.file.Path editedMetakatJson = batchFolder.resolve(MetakatJsonParser.EDITED_RESULT_JSON);
+        if (Files.exists(editedMetakatJson)) {
+            throw new ApiException(
+                    Response.Status.CONFLICT,
+                    "EDITED_METAKAT_ALREADY_EXISTS",
+                    "metakat_edited.json already exists for batchId=" + batchId,
+                    Map.of("batchId", batchId, "path", editedMetakatJson.toString())
+            );
+        }
+
+        Files.move(metakatJson, editedMetakatJson);
+        batch.setState(Batch.State.EDITED);
+        batchManager.updateBatch(batch);
+
+        return new MessageResponse("Batch was marked as done.");
     }
 
     @GET
@@ -84,28 +108,10 @@ public class ObjectResource {
             @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
             @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
     ) throws IOException {
-        if (batchId == null) {
-            throw new WebApplicationException("Missing required query parameter: " + RestConfig.BATCH_ID_PARAM,  Response.Status.BAD_REQUEST);
-        }
+        requireQueryParam(batchId, RestConfig.BATCH_ID_PARAM);
+        requireQueryParam(pid, RestConfig.OBJECT_PID_PARAM);
 
-        if (pid == null || pid.isBlank()) {
-            throw new WebApplicationException("Missing required query parameter: " + RestConfig.OBJECT_PID_PARAM, Response.Status.BAD_REQUEST);
-        }
-
-        Batch batch = batchManager.findBatch(batchId);
-        if (!isAllowedState(batch.getState())) {
-            throw new WebApplicationException(
-                    "Batch must be in GENERATED, EDITING or EDITED state.",
-                    Response.Status.CONFLICT
-            );
-        }
-
-        java.nio.file.Path metakatJson = resolveBatchFolder(batch).resolve(JsonParser.RESULT_JSON);
-        if (!Files.isRegularFile(metakatJson)) {
-            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
-        }
-
-        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
+        JSONObject metakat = readMetakatJson(loadReadableBatch(batchId).folder(), batchId);
         MetadataResponse metadata = metakatJsonParser.getMetadata(metakat, pid);
         if (metadata == null) {
             throw new WebApplicationException("Object not found for pid=" + pid, Response.Status.NOT_FOUND);
@@ -121,33 +127,16 @@ public class ObjectResource {
             @FormParam(RestConfig.OBJECT_PID_PARAM) String pid,
             @FormParam(RestConfig.OBJECT_JSON_METADATA_PARAM) String json
     ) throws IOException {
-        if (batchId == null) {
-            throw new WebApplicationException("Missing required parameter: " + RestConfig.BATCH_ID_PARAM,  Response.Status.BAD_REQUEST);
-        }
+        requireFormParam(batchId, RestConfig.BATCH_ID_PARAM);
+        requireFormParam(pid, RestConfig.OBJECT_PID_PARAM);
+        requireFormParam(json, RestConfig.OBJECT_JSON_METADATA_PARAM);
+        MetadataRequestValidator.validateMetadataJson(json);
 
-        if (pid == null || pid.isBlank()) {
-            throw new WebApplicationException("Missing required parameter: " + RestConfig.OBJECT_PID_PARAM, Response.Status.BAD_REQUEST);
-        }
+        BatchContext context = loadEditableBatch(batchId);
+        Batch batch = context.batch();
+        java.nio.file.Path metakatJson = requireMetakatJson(context.folder(), batchId);
 
-        if (json == null || json.isBlank()) {
-            throw new WebApplicationException("Missing required parameter: " + RestConfig.OBJECT_JSON_METADATA_PARAM, Response.Status.BAD_REQUEST);
-        }
-        validateMetadataJson(json);
-
-        Batch batch = batchManager.findBatch(batchId);
-        if (!isAllowedState4Editing(batch.getState())) {
-            throw new WebApplicationException(
-                    "Batch must be in GENERATED, EDITING.",
-                    Response.Status.CONFLICT
-            );
-        }
-
-        java.nio.file.Path metakatJson = resolveBatchFolder(batch).resolve(JsonParser.RESULT_JSON);
-        if (!Files.isRegularFile(metakatJson)) {
-            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
-        }
-
-        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
+        JSONObject metakat = readJsonObject(metakatJson);
         boolean replaced;
         try {
             replaced = metakatJsonParser.replaceMetadata(metakat, pid, json);
@@ -162,6 +151,10 @@ public class ObjectResource {
         if (metadata == null) {
             throw new WebApplicationException("Object not found for pid=" + pid, Response.Status.NOT_FOUND);
         }
+        if (Batch.State.GENERATED.equals(batch.getState())) {
+            batch.setState(Batch.State.EDITING);
+            batchManager.updateBatch(batch);
+        }
         return metadata;
     }
 
@@ -172,29 +165,12 @@ public class ObjectResource {
             @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
             @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
     ) throws IOException {
-        if (batchId == null) {
-            throw new WebApplicationException("Missing required query parameter: " + RestConfig.BATCH_ID_PARAM,  Response.Status.BAD_REQUEST);
-        }
+        requireQueryParam(batchId, RestConfig.BATCH_ID_PARAM);
+        requireQueryParam(pid, RestConfig.OBJECT_PID_PARAM);
 
-        if (pid == null || pid.isBlank()) {
-            throw new WebApplicationException("Missing required query parameter: " + RestConfig.OBJECT_PID_PARAM, Response.Status.BAD_REQUEST);
-        }
-
-        Batch batch = batchManager.findBatch(batchId);
-        if (!isAllowedState(batch.getState())) {
-            throw new WebApplicationException(
-                    "Batch must be in GENERATED, EDITING or EDITED state.",
-                    Response.Status.CONFLICT
-            );
-        }
-
-        java.nio.file.Path batchFolder = resolveBatchFolder(batch);
-        java.nio.file.Path metakatJson = batchFolder.resolve(JsonParser.RESULT_JSON);
-        if (!Files.isRegularFile(metakatJson)) {
-            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
-        }
-
-        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
+        BatchContext context = loadReadableBatch(batchId);
+        java.nio.file.Path batchFolder = context.folder();
+        JSONObject metakat = readMetakatJson(batchFolder, batchId);
         String imageFilename = metakatJsonParser.getImageFilename(metakat, pid);
         if (imageFilename == null) {
             throw new WebApplicationException("Image mapping not found for uuid=" + pid, Response.Status.NOT_FOUND);
@@ -218,29 +194,12 @@ public class ObjectResource {
             @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
             @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
     ) throws IOException {
-        if (batchId == null) {
-            throw new WebApplicationException("Missing required query parameter: " + RestConfig.BATCH_ID_PARAM,  Response.Status.BAD_REQUEST);
-        }
+        requireQueryParam(batchId, RestConfig.BATCH_ID_PARAM);
+        requireQueryParam(pid, RestConfig.OBJECT_PID_PARAM);
 
-        if (pid == null || pid.isBlank()) {
-            throw new WebApplicationException("Missing required query parameter: " + RestConfig.OBJECT_PID_PARAM, Response.Status.BAD_REQUEST);
-        }
-
-        Batch batch = batchManager.findBatch(batchId);
-        if (!isAllowedState(batch.getState())) {
-            throw new WebApplicationException(
-                    "Batch must be in GENERATED, EDITING or EDITED state.",
-                    Response.Status.CONFLICT
-            );
-        }
-
-        java.nio.file.Path batchFolder = resolveBatchFolder(batch);
-        java.nio.file.Path metakatJson = batchFolder.resolve(JsonParser.RESULT_JSON);
-        if (!Files.isRegularFile(metakatJson)) {
-            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
-        }
-
-        JSONObject metakat = new JSONObject(Files.readString(metakatJson, StandardCharsets.UTF_8));
+        BatchContext context = loadReadableBatch(batchId);
+        java.nio.file.Path batchFolder = context.folder();
+        JSONObject metakat = readMetakatJson(batchFolder, batchId);
         String imageFilename = metakatJsonParser.getImageFilename(metakat, pid);
         if (imageFilename == null) {
             throw new WebApplicationException("Image mapping not found for pid=" + pid, Response.Status.NOT_FOUND);
@@ -273,6 +232,48 @@ public class ObjectResource {
         return Utils.resolveFolderPath(batchPath);
     }
 
+    private BatchContext loadReadableBatch(Integer batchId) throws IOException {
+        Batch batch = batchManager.findBatch(batchId);
+        requireReadableState(batch);
+        return new BatchContext(batch, resolveBatchFolder(batch));
+    }
+
+    private BatchContext loadEditableBatch(Integer batchId) throws IOException {
+        Batch batch = batchManager.findBatch(batchId);
+        requireEditableState(batch);
+        return new BatchContext(batch, resolveBatchFolder(batch));
+    }
+
+    private static void requireReadableState(Batch batch) {
+        if (!isAllowedState(batch.getState())) {
+            throw new WebApplicationException(
+                    "Batch must be in GENERATED, EDITING or EDITED state.",
+                    Response.Status.CONFLICT
+            );
+        }
+    }
+
+    private static void requireEditableState(Batch batch) {
+        if (!isAllowedState4Editing(batch.getState())) {
+            throw new WebApplicationException(
+                    "Batch must be in GENERATED or EDITING state.",
+                    Response.Status.CONFLICT
+            );
+        }
+    }
+
+    private static JSONObject readMetakatJson(java.nio.file.Path batchFolder, Integer batchId) throws IOException {
+        return readJsonObject(requireMetakatJson(batchFolder, batchId));
+    }
+
+    private static java.nio.file.Path requireMetakatJson(java.nio.file.Path batchFolder, Integer batchId) {
+        java.nio.file.Path metakatJson = batchFolder.resolve(MetakatJsonParser.RESULT_JSON);
+        if (!Files.isRegularFile(metakatJson)) {
+            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
+        }
+        return metakatJson;
+    }
+
     private java.nio.file.Path resolveImageFolderForRead(java.nio.file.Path batchFolder) throws IOException {
         if (!appConfig.isProarcConnected()) {
             return batchFolder;
@@ -303,96 +304,9 @@ public class ObjectResource {
     }
 
     static void validateMetadataJson(String json) {
-        JSONObject metadata;
-        try {
-            metadata = new JSONObject(json);
-        } catch (JSONException ex) {
-            throw new WebApplicationException("Parameter " + RestConfig.OBJECT_JSON_METADATA_PARAM + " must be a valid JSON object.", Response.Status.BAD_REQUEST);
-        }
-
-//        requireString(metadata, "uuid");
-//        requireString(metadata, "model");
-
-        JSONArray elementsInfoResponse = metadata.optJSONArray("elementsInfoResponse");
-        if (elementsInfoResponse == null) {
-            throw new WebApplicationException("Parameter " + RestConfig.OBJECT_JSON_METADATA_PARAM + " must contain array elementsInfoResponse.", Response.Status.BAD_REQUEST);
-        }
-
-        for (int i = 0; i < elementsInfoResponse.length(); i++) {
-            Object item = elementsInfoResponse.opt(i);
-            if (!(item instanceof JSONObject elementInfo)) {
-                throw new WebApplicationException("elementsInfoResponse[" + i + "] must be an object.", Response.Status.BAD_REQUEST);
-            }
-
-            String field = requireString(elementInfo, "field", "elementsInfoResponse[" + i + "].field");
-            if (Arrays.stream(ElementInfoType.values()).noneMatch(type -> type.name().equals(field))) {
-                throw new WebApplicationException("Invalid elementsInfoResponse[" + i + "].field: " + field, Response.Status.BAD_REQUEST);
-            }
-
-//            requireOptionalString(elementInfo, "originalValue", "elementsInfoResponse[" + i + "].originalValue");
-            requireOptionalString(elementInfo, "editedValue", "elementsInfoResponse[" + i + "].editedValue");
-//            requireOptionalString(elementInfo, "percentage", "elementsInfoResponse[" + i + "].percentage");
-        }
+        MetadataRequestValidator.validateMetadataJson(json);
     }
 
-    private static String requireString(JSONObject object, String key) {
-        return requireString(object, key, key);
-    }
-
-    private static String requireString(JSONObject object, String key, String path) {
-        if (!object.has(key) || object.isNull(key) || !(object.opt(key) instanceof String value) || value.isBlank()) {
-            throw new WebApplicationException(path + " must be a non-empty string.", Response.Status.BAD_REQUEST);
-        }
-        return value;
-    }
-
-    private static void requireOptionalString(JSONObject object, String key, String path) {
-        Object value = object.opt(key);
-        if (value != null && value != JSONObject.NULL && !(value instanceof String)) {
-            throw new WebApplicationException(path + " must be a string or null.", Response.Status.BAD_REQUEST);
-        }
-    }
-
-    public static class ObjectInfoResponse {
-        public String uuid;
-        public String model;
-        public double percentage;
-
-        public ObjectInfoResponse() {
-        }
-
-        public ObjectInfoResponse(String uuid, String model, double percentage) {
-            this.uuid = uuid;
-            this.model = model;
-            this.percentage = percentage;
-        }
-    }
-
-    public static class MetadataResponse {
-        public String uuid;
-        public String model;
-        public List<ElementInfoResponse> elementsInfoResponse = new ArrayList<>();
-
-        public MetadataResponse() {
-        }
-
-        public MetadataResponse(String uuid, String model, List<ElementInfoResponse> list) {
-            this.uuid = uuid;
-            this.model = model;
-            this.elementsInfoResponse = list;
-        }
-    }
-
-    public static class ElementInfoResponse {
-        public ElementInfoType field;
-        public String originalValue;
-        public String editedValue;
-        public String percentage;
-    }
-
-    public enum ElementInfoType {
-        abstrakt, author, dateIssued, edition, editor, endDate, illustrator, keywords, manufacturePlaceTerm, manufacturePublisher,
-        pageIndex, pageIndexEnd, pageIndexStart, pageNumber, pageType, partName, partNumber, placeTerm, publisher, redaktor,
-        seriesName, seriesNumber, side, startDate, subTitle, title, translator
+    private record BatchContext(Batch batch, java.nio.file.Path folder) {
     }
 }

@@ -3,7 +3,6 @@ package cz.cas.lib.metacheck.metakat;
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
-import cz.cas.lib.metacheck.json.JsonParser;
 import cz.cas.lib.metacheck.process.BatchProcessor;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,7 +24,7 @@ import org.apache.logging.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import static cz.cas.lib.metacheck.json.JsonParser.RESULT_JSON;
+import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.RESULT_JSON;
 import static cz.cas.lib.metacheck.utils.Utils.resolveFolderPath;
 import static cz.cas.lib.metacheck.utils.Utils.resolveImageFolderPath;
 
@@ -87,7 +86,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
 
             update(batch, "Waiting for MetaKat job " + jobId + " to finish");
             waitUntilDone(batch, metakat, jobId);
-            Path resultZip = imageFolder.resolve(JsonParser.RESULT_ZIP);
+            Path resultZip = imageFolder.resolve(MetakatJsonParser.RESULT_ZIP);
             update(batch, "Downloading MetaKat result for job " + jobId);
             try (InputStream result = metakat.downloadResultIfDone(jobId)) {
                 Files.copy(result, resultZip, StandardCopyOption.REPLACE_EXISTING);

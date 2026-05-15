@@ -1,4 +1,4 @@
-package cz.cas.lib.metacheck.server.rest;
+package cz.cas.lib.metacheck.server.rest.utils;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;

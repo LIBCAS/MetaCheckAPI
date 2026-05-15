@@ -1,4 +1,4 @@
-package cz.cas.lib.metacheck.server.rest;
+package cz.cas.lib.metacheck.server.rest.utils;
 
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;

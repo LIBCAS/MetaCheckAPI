@@ -335,6 +335,48 @@
             "$ref": "#/components/responses/InternalServerError"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "Mark batch object editing as done",
+        "description": "Po validaci batche prejmenuje `metakat.json` ve slozce batche na `metakat_edited.json`, nastavi batch do stavu EDITED a vrati potvrzujici hlaseni. Batch musi byt ve stavu GENERATED nebo EDITING.",
+        "operationId": "markAsDone",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAsDoneForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch was marked as done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
       }
     },
     "/object/metadata": {
@@ -911,6 +953,32 @@
               "$ref": "#/components/schemas/MetadataResponse"
             },
             "description": "Serializovany MetadataResponse. Pro zapis se pouziva pouze `elementsInfoResponse[].field` a `elementsInfoResponse[].editedValue`."
+          }
+        }
+      },
+      "MarkAsDoneForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "batchId"
+        ],
+        "properties": {
+          "batchId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ID batche. Batch musi byt ve stavu GENERATED nebo EDITING."
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
           }
         }
       },

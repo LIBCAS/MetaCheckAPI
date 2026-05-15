@@ -60,41 +60,26 @@ public class BatchManager {
         return updateBatch(batch);
     }
 
-    private Batch updateBatch(Batch batch) {
+    public Batch updateBatch(Batch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
 
-        BatchDao batchDao = daos.createBatchDao();
-        Transaction tx = daos.createTransaction();
-
-        batchDao.setTransaction(tx);
-
-        try {
+        return withBatchDaoInTransaction((batchDao, tx) -> {
             LOG.info("Batch " + batch.getId() + " state " + batch.getState() + " - " + batch.getLog());
             batchDao.update(batch);
             tx.commit();
             return batchDao.findById(batch.getId()).orElseThrow(() -> new IllegalStateException("Batch not found after update, id=" + batch.getId()));
-        } catch (Throwable t) {
-            tx.rollback();
+        }, t -> {
             LOG.error("Failed to update batch: " + batch, t);
-            throw new IllegalStateException(String.valueOf(batch), t);
-        } finally {
-            tx.close();
-        }
+            return new IllegalStateException(String.valueOf(batch), t);
+        });
     }
 
     public List<Batch> findBatches(BatchFilter filter) {
         Objects.requireNonNull(filter, "filter must not be null");
 
-        BatchDao dao = daos.createBatchDao();
-        Transaction tx = daos.createTransaction();
-
-        dao.setTransaction(tx);
-
-        try {
+        return withBatchDao(dao -> {
             return dao.findByFilter(filter);
-        } finally {
-            tx.close();
-        }
+        });
     }
 
     public Batch findBatch(Integer batchId) {
@@ -111,16 +96,9 @@ public class BatchManager {
     public int getBatchesCount(BatchFilter filter) {
         Objects.requireNonNull(filter, "filter must not be null");
 
-        BatchDao dao = daos.createBatchDao();
-        Transaction tx = daos.createTransaction();
-
-        dao.setTransaction(tx);
-
-        try {
+        return withBatchDao(dao -> {
             return dao.countByFilter(filter);
-        } finally {
-            tx.close();
-        }
+        });
     }
 
     public Batch startWaitingBatch(Batch batch) {
@@ -175,32 +153,66 @@ public class BatchManager {
     public void deleteById(Integer batchId) {
         Objects.requireNonNull(batchId, "batchId must not be null");
 
-        BatchDao dao = daos.createBatchDao();
-        Transaction tx = daos.createTransaction();
-
-        dao.setTransaction(tx);
-
-        try {
+        withBatchDaoInTransaction((dao, tx) -> {
             dao.deleteById(batchId);
             tx.commit();
-        } finally {
-            tx.close();
-        }
+            return null;
+        });
     }
 
     public void deleteByFilter(BatchFilter filter) {
         Objects.requireNonNull(filter, "filter must not be null");
 
+        withBatchDaoInTransaction((dao, tx) -> {
+            dao.deleteByFilter(filter);
+            tx.commit();
+            return null;
+        });
+    }
+
+    private <T> T withBatchDao(DaoOperation<T> operation) {
         BatchDao dao = daos.createBatchDao();
         Transaction tx = daos.createTransaction();
-
         dao.setTransaction(tx);
 
         try {
-            dao.deleteByFilter(filter);
-            tx.commit();
+            return operation.run(dao);
         } finally {
             tx.close();
         }
+    }
+
+    private <T> T withBatchDaoInTransaction(TransactionOperation<T> operation) {
+        return withBatchDaoInTransaction(operation, IllegalStateException::new);
+    }
+
+    private <T> T withBatchDaoInTransaction(TransactionOperation<T> operation, ExceptionMapper mapper) {
+        BatchDao dao = daos.createBatchDao();
+        Transaction tx = daos.createTransaction();
+        dao.setTransaction(tx);
+
+        try {
+            return operation.run(dao, tx);
+        } catch (Throwable t) {
+            tx.rollback();
+            throw mapper.map(t);
+        } finally {
+            tx.close();
+        }
+    }
+
+    @FunctionalInterface
+    private interface DaoOperation<T> {
+        T run(BatchDao dao);
+    }
+
+    @FunctionalInterface
+    private interface TransactionOperation<T> {
+        T run(BatchDao dao, Transaction tx);
+    }
+
+    @FunctionalInterface
+    private interface ExceptionMapper {
+        RuntimeException map(Throwable throwable);
     }
 }

@@ -1,7 +1,6 @@
-package cz.cas.lib.metacheck.server.rest;
+package cz.cas.lib.metacheck.server.rest.utils;
 
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -21,17 +20,14 @@ public class UnexpectedExceptionMapper implements ExceptionMapper<Throwable> {
     public Response toResponse(Throwable exception) {
         LOG.error("Unhandled REST exception", exception);
 
-        ApiErrorResponse error = new ApiErrorResponse(
+        ApiErrorResponse error = ApiErrors.error(
                 Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(),
                 Response.Status.INTERNAL_SERVER_ERROR.name(),
                 "Internal server error.",
-                uriInfo == null ? null : uriInfo.getPath(),
+                uriInfo,
                 null
         );
 
-        return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .type(MediaType.APPLICATION_JSON_TYPE)
-                .entity(error)
-                .build();
+        return ApiErrors.jsonResponse(Response.Status.INTERNAL_SERVER_ERROR, error);
     }
 }

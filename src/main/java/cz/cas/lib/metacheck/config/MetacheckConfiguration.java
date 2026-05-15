@@ -63,8 +63,7 @@ public final class MetacheckConfiguration {
     public static final String PROPERTY_ELEMENTS_TITLE_DEFAULT = "title, subTitle";
     public static final String PROPERTY_ELEMENTS_VOLUME_DEFAULT = "partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber";
 
-    private static final String DEFAULT_TEMPLATE_RESOURCE =
-            "cz/cas/lib/metacheck/config/metacheck.cfg.template";
+    private static final String DEFAULT_TEMPLATE_RESOURCE = "cz/cas/lib/metacheck/config/metacheck.cfg.template";
 
     private final Map<String, String> environment;
     private final Path configHome;
