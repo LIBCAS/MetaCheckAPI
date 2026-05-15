@@ -42,7 +42,19 @@
 </main>
 
 <script>
-    fetch('/metacheck/rest/v1/application')
+    function applicationBasePath() {
+        const path = window.location.pathname;
+        if (path === '/') {
+            return '';
+        }
+        if (path.endsWith('/')) {
+            return path.slice(0, -1);
+        }
+        const lastSlash = path.lastIndexOf('/');
+        return lastSlash <= 0 ? '' : path.slice(0, lastSlash);
+    }
+
+    fetch(`${applicationBasePath()}/rest/v1/application`)
         .then(response => response.json())
         .then(data => {
             document.getElementById('appName').innerText = data.applicationName;
