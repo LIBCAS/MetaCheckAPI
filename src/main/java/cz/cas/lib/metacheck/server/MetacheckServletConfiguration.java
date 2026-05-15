@@ -10,6 +10,7 @@ import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.HashMap;
@@ -56,6 +57,14 @@ public final class MetacheckServletConfiguration implements ServletContextListen
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        if (request instanceof HttpServletRequest httpRequest && response instanceof HttpServletResponse httpResponse) {
+            addCorsHeaders(httpRequest, httpResponse);
+            if ("OPTIONS".equalsIgnoreCase(httpRequest.getMethod())) {
+                httpResponse.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                return;
+            }
+        }
+
         try {
             MetacheckInitializer.getInstance().isReady();
         } catch (Exception ex) {
@@ -65,6 +74,16 @@ public final class MetacheckServletConfiguration implements ServletContextListen
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    private static void addCorsHeaders(HttpServletRequest request, HttpServletResponse response) {
+        String origin = request.getHeader("Origin");
+        response.setHeader("Access-Control-Allow-Origin", origin == null || origin.isBlank() ? "*" : origin);
+        response.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+        response.setHeader("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Requested-With");
+        response.setHeader("Access-Control-Expose-Headers", "Location");
+        response.setHeader("Access-Control-Max-Age", "3600");
+        response.setHeader("Vary", "Origin");
     }
 
     @Override
