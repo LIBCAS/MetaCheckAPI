@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -87,5 +88,23 @@ class MetacheckConfigurationTest {
 
         assertEquals(tempDir.resolve(MetacheckConfiguration.DEFAULT_APP_HOME_NAME).toAbsolutePath().normalize(),
                 config.getConfigHome());
+    }
+
+    @Test
+    void defaultConfigurationReloadsWhenUserConfigurationChanges() throws Exception {
+        Path configPath = tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME);
+        Files.writeString(configPath, "metacheck.application.name=Original\n");
+
+        MetacheckConfigurationFactory factory = MetacheckConfigurationFactory.getInstance();
+        factory.setDefaultInstance(factory.create(Map.of(
+                MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
+        )));
+
+        assertEquals("Original", factory.defaultInstance().getApplicationName());
+
+        Files.writeString(configPath, "metacheck.application.name=Changed\n");
+        Files.setLastModifiedTime(configPath, FileTime.fromMillis(System.currentTimeMillis() + 2_000));
+
+        assertEquals("Changed", factory.defaultInstance().getApplicationName());
     }
 }

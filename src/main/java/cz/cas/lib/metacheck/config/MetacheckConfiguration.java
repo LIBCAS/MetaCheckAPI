@@ -86,6 +86,10 @@ public final class MetacheckConfiguration {
         return copy;
     }
 
+    Map<String, String> getEnvironment() {
+        return environment;
+    }
+
     public String getString(String key) {
         return resolve(configuration.getProperty(key), new HashSet<>());
     }
