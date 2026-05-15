@@ -1056,7 +1056,7 @@
         "enum": [
           "EMPTY",
           "PLANNED",
-          "GENERAING",
+          "GENERATING",
           "GENERATED",
           "EDITING",
           "EDITED",
@@ -1072,7 +1072,7 @@
         "enum": [
           "EMPTY",
           "PLANNED",
-          "GENERAING",
+          "GENERATING",
           "GENERATED",
           "EDITING",
           "EDITED",

@@ -103,7 +103,7 @@ public class BatchManager {
 
     public Batch startWaitingBatch(Batch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
-        batch.setState(Batch.State.GENERAING);
+        batch.setState(Batch.State.GENERATING);
 
         return updateBatch(batch);
     }
@@ -111,7 +111,7 @@ public class BatchManager {
     public Batch updateRunningLog(Batch batch, String log) {
         Objects.requireNonNull(batch, "batch must not be null");
 
-        batch.setState(Batch.State.GENERAING);
+        batch.setState(Batch.State.GENERATING);
         batch.setLog(appendLogLine(batch.getLog(), log));
 
         return updateBatch(batch);

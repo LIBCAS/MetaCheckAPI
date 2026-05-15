@@ -48,7 +48,7 @@ public final class Process implements Runnable {
     public static void resumeAll(BatchManager batchManager, ProcessDispatcher dispatcher) {
         List<Batch> batchesToSchedule = new ArrayList<>();
         batchesToSchedule.addAll(findBatches(batchManager, Batch.State.PLANNED));
-        batchesToSchedule.addAll(findBatches(batchManager, Batch.State.GENERAING));
+        batchesToSchedule.addAll(findBatches(batchManager, Batch.State.GENERATING));
 
         for (Batch batch : batchesToSchedule) {
             try {
