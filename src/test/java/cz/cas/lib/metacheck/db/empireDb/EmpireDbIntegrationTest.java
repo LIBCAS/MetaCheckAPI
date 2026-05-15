@@ -8,7 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import cz.cas.lib.metacheck.db.dao.BatchDao;
 import cz.cas.lib.metacheck.db.dao.Transaction;
 import cz.cas.lib.metacheck.db.filter.BatchFilter;
+import cz.cas.lib.metacheck.db.manager.VersionManager;
 import cz.cas.lib.metacheck.db.model.Batch;
+import cz.cas.lib.metacheck.db.model.Version;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -122,6 +124,18 @@ class EmpireDbIntegrationTest {
             assertEquals(MetacheckDatabase.VERSION, newestSchemaVersion(connection));
         }
         assertNotNull(factory.getDb());
+    }
+
+    @Test
+    void versionManagerReturnsActualSchemaVersion() {
+        JdbcDataSource dataSource = createDataSource();
+        EmpireDaoFactory factory = initFactory(dataSource);
+        VersionManager manager = new VersionManager(factory);
+
+        Version actualVersion = manager.getActualVersion();
+
+        assertNotNull(actualVersion);
+        assertEquals(MetacheckDatabase.VERSION, actualVersion.getVersion());
     }
 
     private static EmpireDaoFactory initFactory(DataSource dataSource) {

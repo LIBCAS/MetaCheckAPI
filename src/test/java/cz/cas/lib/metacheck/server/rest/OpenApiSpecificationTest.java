@@ -31,6 +31,21 @@ class OpenApiSpecificationTest {
     }
 
     @Test
+    void applicationInfoDocumentsDatabaseSchemaVersion() throws Exception {
+        JSONObject applicationInfo = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("ApplicationInfo");
+
+        assertTrue(applicationInfo.getJSONObject("properties").has("databaseSchemaVersion"));
+        assertTrue(applicationInfo.getJSONObject("properties")
+                .getJSONObject("databaseSchemaVersion")
+                .getJSONArray("type")
+                .toString()
+                .contains("string"));
+    }
+
+    @Test
     void batchPostIsFormEncodedAndReturnsAcceptedBatch() throws Exception {
         JSONObject post = loadSpec()
                 .getJSONObject("paths")

@@ -66,13 +66,20 @@ public class VersionManager {
         }
     }
 
-    public static List<Version> getAllVersions() throws SQLException {
-//        return VersionDaoOld.getAllVersions();
-        return null;
+    public List<Version> getAllVersions() {
+        List<Version> versions = findVersion(VersionFilter.builder()
+                .orderBy("version")
+                .orderSort("asc")
+                .build());
+        return versions;
     }
 
-    public static Version getActualVersion() throws SQLException {
-//        return VersionDaoOld.getActualVersion();
-        return null;
+    public Version getActualVersion() {
+        List<Version> versions = findVersion(VersionFilter.builder()
+                .orderBy("version")
+                .orderSort("desc")
+                .limit(1)
+                .build());
+        return versions.isEmpty() ? null : versions.get(0);
     }
 }

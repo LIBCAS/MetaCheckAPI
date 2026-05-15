@@ -5,11 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
+import cz.cas.lib.metacheck.db.empireDb.EmpireConfiguration;
+import cz.cas.lib.metacheck.db.empireDb.EmpireDaoFactory;
+import cz.cas.lib.metacheck.db.empireDb.MetacheckDatabase;
+import cz.cas.lib.metacheck.db.manager.VersionManager;
+import cz.cas.lib.metacheck.server.rest.dto.ApplicationInfoResponse;
 import cz.cas.lib.metacheck.server.rest.utils.ApiException;
 import jakarta.ws.rs.core.Response;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.UUID;
+import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -66,9 +73,31 @@ class ApplicationResourceTest {
         assertEquals("CLIENT_CONFIG_NOT_FOUND", ex.getCode());
     }
 
+    @Test
+    void getApplicationInfoContainsDatabaseSchemaVersion() throws Exception {
+        MetacheckConfigurationFactory.getInstance().setDefaultInstance(createConfig());
+        VersionManager.setInstance(initFactory());
+
+        ApplicationInfoResponse response = new ApplicationResource(null, null, null, null, null).getApplicationInfo();
+
+        assertEquals(String.valueOf(MetacheckDatabase.VERSION), response.databaseSchemaVersion);
+    }
+
     private MetacheckConfiguration createConfig() throws Exception {
         return MetacheckConfigurationFactory.getInstance().create(Map.of(
                 MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
         ));
+    }
+
+    private static EmpireDaoFactory initFactory() {
+        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:" + UUID.randomUUID()
+                + ";MODE=PostgreSQL;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1");
+        dataSource.setUser("sa");
+        dataSource.setPassword("");
+
+        EmpireDaoFactory factory = new EmpireDaoFactory(EmpireConfiguration.postgres(dataSource));
+        factory.init();
+        return factory;
     }
 }

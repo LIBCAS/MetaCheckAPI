@@ -3,6 +3,8 @@ package cz.cas.lib.metacheck.server.rest;
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationException;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
+import cz.cas.lib.metacheck.db.manager.VersionManager;
+import cz.cas.lib.metacheck.db.model.Version;
 import cz.cas.lib.metacheck.server.rest.dto.ApplicationInfoResponse;
 import cz.cas.lib.metacheck.server.rest.utils.RestConfig;
 import cz.cas.lib.metacheck.server.rest.utils.RestUtils;
@@ -37,7 +39,7 @@ public class ApplicationResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public ApplicationInfoResponse getApplicationInfo() {
-        return ApplicationInfoResponse.from(appConfig);
+        return ApplicationInfoResponse.from(appConfig, getDatabaseSchemaVersion());
     }
 
     @GET
@@ -55,5 +57,10 @@ public class ApplicationResource {
             configuredPath = config.getConfigHome().resolve(configuredPath);
         }
         return configuredPath.toAbsolutePath().normalize();
+    }
+
+    private static Integer getDatabaseSchemaVersion() {
+        Version version = VersionManager.getInstance().getActualVersion();
+        return version == null ? null : version.getVersion();
     }
 }

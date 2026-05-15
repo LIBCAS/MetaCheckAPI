@@ -795,6 +795,13 @@
               "null"
             ]
           },
+          "databaseSchemaVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Current Metacheck database schema version."
+          },
           "status": {
             "type": [
               "string",

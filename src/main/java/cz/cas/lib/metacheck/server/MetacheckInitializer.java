@@ -8,6 +8,7 @@ import cz.cas.lib.metacheck.db.dao.DaoFactory;
 import cz.cas.lib.metacheck.db.empireDb.EmpireConfiguration;
 import cz.cas.lib.metacheck.db.empireDb.EmpireDaoFactory;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
+import cz.cas.lib.metacheck.db.manager.VersionManager;
 import cz.cas.lib.metacheck.process.Process;
 import cz.cas.lib.metacheck.process.ProcessDispatcher;
 import java.util.Map;
@@ -84,6 +85,7 @@ public final class MetacheckInitializer {
             daoFactory = new EmpireDaoFactory(EmpireConfiguration.postgres(dataSource));
             daoFactory.init();
             BatchManager.setInstance(daoFactory);
+            VersionManager.setInstance(daoFactory);
             return dataSource;
         } catch (NamingException ex) {
             throw new IllegalStateException("Nebylo vytvoreno spojeni na databazi.");

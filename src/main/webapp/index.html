@@ -30,15 +30,16 @@
 
         p {
             font-size: 18px;
-            margin: 0;
+            margin: 8px 0 0;
         }
     </style>
 </head>
 <body>
 <main>
-    <h1 id="appName">Načítám...</h1>
+    <h1 id="appName">Na&#269;&#237;t&#225;m...</h1>
     <p id="status">...</p>
     <p id="version"></p>
+    <p id="databaseSchemaVersion"></p>
 </main>
 
 <script>
@@ -59,11 +60,12 @@
         .then(data => {
             document.getElementById('appName').innerText = data.applicationName;
             document.getElementById('status').innerText = "Stav: " + data.status;
-            document.getElementById('version').innerText = "Verze: " + data.version;
+            document.getElementById('version').innerText = "Verze aplikace: " + (data.version || "neuvedena");
+            document.getElementById('databaseSchemaVersion').innerText = "Verze DB schematu: " + (data.databaseSchemaVersion || "neuvedena");
         })
         .catch(err => {
             console.error(err);
-            document.getElementById('status').innerText = "Chyba při načítání dat";
+            document.getElementById('status').innerText = "Chyba pri nacitani dat";
         });
 </script>
 
