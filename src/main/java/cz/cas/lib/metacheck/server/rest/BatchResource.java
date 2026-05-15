@@ -161,12 +161,12 @@ public class BatchResource {
     @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
     @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON})
     public Response addNewBatch(
-            @FormParam(RestConfig.FOLDER_PARAM) @DefaultValue("") String path,
+            @FormParam(RestConfig.FOLDER_PARAM) @DefaultValue("") String folder,
             @FormParam(RestConfig.PROARC_BATCH_ID_PARAM) Integer proarcBatchId
     ) {
-        requireNonBlankFormParam(path, RestConfig.FOLDER_PARAM, "Batch path must not be blank.");
+        requireNonBlankFormParam(folder, RestConfig.FOLDER_PARAM, "Batch folder must not be blank.");
 
-        Process process = Process.prepare(path, proarcBatchId, batchManager);
+        Process process = Process.prepare(folder, proarcBatchId, batchManager);
         Batch batch = process.getBatch();
 
         try {

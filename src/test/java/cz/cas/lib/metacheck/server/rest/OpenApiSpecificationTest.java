@@ -68,8 +68,8 @@ class OpenApiSpecificationTest {
                 .getJSONObject("components")
                 .getJSONObject("schemas")
                 .getJSONObject("AddBatchForm");
-        assertTrue(form.getJSONArray("required").toString().contains("path"));
-        assertTrue(form.getJSONObject("properties").getJSONObject("path").getString("description").contains("appHome"));
+        assertTrue(form.getJSONArray("required").toString().contains("folder"));
+        assertTrue(form.getJSONObject("properties").getJSONObject("folder").getString("description").contains("appHome"));
     }
 
     @Test
