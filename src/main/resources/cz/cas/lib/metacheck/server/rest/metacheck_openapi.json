@@ -511,7 +511,7 @@
           "Object"
         ],
         "summary": "Get object image from batch folder",
-        "description": "Vrati obrazek pro objekt podle pid. Nazev souboru se dohleda pres metakat.json a page_to_image_mapping. Pokud je ProArc pripojeny, soubor se hleda v import slozce ProArcu uvnitr batch slozky; jinak primo v batch slozce. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "description": "Vrati obrazek pro objekt podle pid. Nazev souboru se dohleda pres metakat.json a page_to_image_mapping. Parametr typ urcuje verzi obrazku: original, preview nebo thumbnail. Pro preview/thumbnail se zmeni koncovka podle file.previewExtension/file.thumbnailExtension z konfigurace. Pokud je ProArc pripojeny, soubor se hleda v import slozce ProArcu uvnitr batch slozky; jinak primo v batch slozce. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
         "operationId": "getObjectImage",
         "parameters": [
           {
@@ -519,6 +519,9 @@
           },
           {
             "$ref": "#/components/parameters/ObjectPid"
+          },
+          {
+            "$ref": "#/components/parameters/ObjectImageType"
           }
         ],
         "responses": {
@@ -597,6 +600,21 @@
           "format": "uuid"
         },
         "description": "PID objektu z metakat.json, bez prefixu uuid:."
+      },
+      "ObjectImageType": {
+        "name": "typ",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "default": "original",
+          "enum": [
+            "original",
+            "preview",
+            "thumbnail"
+          ]
+        },
+        "description": "Verze obrazku. Bez parametru se vraci originalni obrazek."
       },
       "ObjectUuid": {
         "name": "uuid",

@@ -192,7 +192,8 @@ public class ObjectResource {
     @Produces({"image/jpeg", "image/png", "image/tiff", MediaType.APPLICATION_OCTET_STREAM})
     public Response getObjectImage(
             @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
-            @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
+            @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid,
+            @QueryParam(RestConfig.OBJECT_IMAGE_TYPE_PARAM) String type
     ) throws IOException {
         requireQueryParam(batchId, RestConfig.BATCH_ID_PARAM);
         requireQueryParam(pid, RestConfig.OBJECT_PID_PARAM);
@@ -206,7 +207,8 @@ public class ObjectResource {
         }
 
         java.nio.file.Path imageFolder = resolveImageFolderForRead(batchFolder);
-        java.nio.file.Path imagePath = imageFolder.resolve(imageFilename).normalize();
+        String requestedImageFilename = toRequestedImageFilename(imageFilename, type);
+        java.nio.file.Path imagePath = imageFolder.resolve(requestedImageFilename).normalize();
         if (!imagePath.startsWith(imageFolder.normalize())) {
             throw new WebApplicationException("Invalid image filename for pid=" + pid, Response.Status.BAD_REQUEST);
         }
@@ -293,6 +295,30 @@ public class ObjectResource {
             throw new WebApplicationException("Image filename does not end with configured extension: " + imageExtension, Response.Status.CONFLICT);
         }
         return imageFilename.substring(0, imageFilename.length() - imageExtension.length()) + altoExtension;
+    }
+
+    private String toRequestedImageFilename(String imageFilename, String type) {
+        String sourceExtension = appConfig.getFileImageExtension();
+        String targetExtension = switch (normalizeImageType(type)) {
+            case "original" -> sourceExtension;
+            case "preview" -> appConfig.getFilePreviewExtension();
+            case "thumbnail" -> appConfig.getFileThumbnailExtension();
+            default -> throw new WebApplicationException(
+                    "Unsupported image type: " + type,
+                    Response.Status.BAD_REQUEST
+            );
+        };
+        if (!imageFilename.toLowerCase(java.util.Locale.ROOT).endsWith(sourceExtension)) {
+            throw new WebApplicationException("Image filename does not end with configured extension: " + sourceExtension, Response.Status.CONFLICT);
+        }
+        return imageFilename.substring(0, imageFilename.length() - sourceExtension.length()) + targetExtension;
+    }
+
+    private static String normalizeImageType(String type) {
+        if (type == null || type.isBlank()) {
+            return "original";
+        }
+        return type.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private static boolean isAllowedState(Batch.State state) {

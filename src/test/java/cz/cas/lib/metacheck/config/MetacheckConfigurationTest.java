@@ -51,7 +51,9 @@ class MetacheckConfigurationTest {
         Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
                 "metakat.baseUrl=http://metakat.example\n"
                         + "metakat.apiKey=test-key\n"
-                        + "file.imageExtension=full.JPG\n");
+                        + "file.imageExtension=full.JPG\n"
+                        + "file.previewExtension=preview.JPG\n"
+                        + "file.thumbnailExtension=thumbnail.JPG\n");
 
         MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
                 MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
@@ -59,6 +61,8 @@ class MetacheckConfigurationTest {
 
         assertEquals("running", config.getApplicationStatus());
         assertEquals(".full.jpg", config.getFileImageExtension());
+        assertEquals(".preview.jpg", config.getFilePreviewExtension());
+        assertEquals(".thumbnail.jpg", config.getFileThumbnailExtension());
         assertEquals(".xml", config.getFileAltoExtension());
         assertEquals(".txt", config.getFileOcrExtension());
         assertEquals(10_000, config.getMetakatPollIntervalMs());

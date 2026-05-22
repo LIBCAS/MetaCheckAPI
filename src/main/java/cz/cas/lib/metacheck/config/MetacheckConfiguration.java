@@ -42,6 +42,8 @@ public final class MetacheckConfiguration {
     private static final String PROPERTY_METAKAT_POLL_TIMEOUT_MS = "metakat.pollTimeoutMs";
 
     private static final String PROPERTY_FILE_IMAGE_EXTENSION = "file.imageExtension";
+    private static final String PROPERTY_FILE_PREVIEW_EXTENSION = "file.previewExtension";
+    private static final String PROPERTY_FILE_THUMBNAIL_EXTENSION = "file.thumbnailExtension";
     private static final String PROPERTY_FILE_ALTO_EXTENSION = "file.altoExtension";
     private static final String PROPERTY_FILE_OCR_EXTENSION = "file.ocrExtension";
 
@@ -134,6 +136,14 @@ public final class MetacheckConfiguration {
 
     public String getFileImageExtension() {
         return getFileExtension(PROPERTY_FILE_IMAGE_EXTENSION, ".full.jpg");
+    }
+
+    public String getFilePreviewExtension() {
+        return getFileExtension(PROPERTY_FILE_PREVIEW_EXTENSION, ".preview.jpg");
+    }
+
+    public String getFileThumbnailExtension() {
+        return getFileExtension(PROPERTY_FILE_THUMBNAIL_EXTENSION, ".thumbnail.jpg");
     }
 
     public String getFileAltoExtension() {

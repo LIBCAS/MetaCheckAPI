@@ -270,6 +270,7 @@ class OpenApiSpecificationTest {
         String parameters = get.getJSONArray("parameters").toString();
         assertTrue(parameters.contains("ObjectBatchId"));
         assertTrue(parameters.contains("ObjectPid"));
+        assertTrue(parameters.contains("ObjectImageType"));
         assertEquals("getObjectImage", get.getString("operationId"));
 
         JSONObject content = get.getJSONObject("responses")
