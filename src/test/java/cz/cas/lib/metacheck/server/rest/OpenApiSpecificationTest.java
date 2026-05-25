@@ -23,6 +23,7 @@ class OpenApiSpecificationTest {
         assertTrue(paths.has("/application/clientConfig"));
         assertTrue(paths.has("/batch"));
         assertTrue(paths.has("/batch/folder"));
+        assertTrue(paths.has("/batch/engines"));
         assertTrue(paths.has("/object"));
         assertTrue(paths.has("/object/alto"));
         assertTrue(paths.has("/object/image"));
@@ -70,6 +71,32 @@ class OpenApiSpecificationTest {
                 .getJSONObject("AddBatchForm");
         assertTrue(form.getJSONArray("required").toString().contains("folder"));
         assertTrue(form.getJSONObject("properties").getJSONObject("folder").getString("description").contains("appHome"));
+        assertTrue(form.getJSONObject("properties").has("engine"));
+    }
+
+    @Test
+    void batchEnginesDocumentsEngineList() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/batch/engines")
+                .getJSONObject("get");
+
+        assertEquals("listEngines", get.getString("operationId"));
+        assertEquals("#/components/schemas/Engine", get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getJSONObject("items")
+                .getString("$ref"));
+
+        JSONObject engine = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("Engine");
+        assertTrue(engine.getJSONObject("properties").has("name"));
+        assertTrue(engine.getJSONObject("properties").has("description"));
+        assertTrue(engine.getJSONObject("properties").has("version"));
     }
 
     @Test

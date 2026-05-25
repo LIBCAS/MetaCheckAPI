@@ -12,6 +12,7 @@ public class RestConfig {
     public static final String URL_PATH_BATCH = "batch";
     public static final String URL_PATH_OBJECT = "object";
     public static final String URL_PATH_FOLDER = "folder";
+    public static final String URL_PATH_ENGINES = "engines";
     public static final String URL_PATH_METADATA = "metadata";
     public static final String URL_PATH_IMAGE = "image";
     public static final String URL_PATH_ALTO = "alto";
@@ -20,6 +21,7 @@ public class RestConfig {
     public static final String BATCH_ID_PARAM = "batchId";
     public static final String STATE_PARAM = "state";
     public static final String FOLDER_PARAM = "folder";
+    public static final String ENGINE_PARAM = "engine";
     public static final String LOG_PARAM = "log";
     public static final String PROARC_BATCH_ID_PARAM = "proarcBatchId";
     public static final String CREATE_FROM_PARAM = "createDateFrom";

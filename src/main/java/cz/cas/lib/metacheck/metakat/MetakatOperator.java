@@ -51,11 +51,11 @@ public class MetakatOperator extends AbstractHttpClient {
         StringBuilder url = new StringBuilder(baseUrl).append("/v1/engines");
         appendQueryParam(url, "name", name);
         appendQueryParam(url, "version", version);
-        appendQueryParam(url, "default", defaultEngine);
-        appendQueryParam(url, "active", active);
-        if (showDefinition) {
-            appendQueryParam(url, "show_definition", true);
-        }
+//        appendQueryParam(url, "default", defaultEngine);
+//        appendQueryParam(url, "active", active);
+//        if (showDefinition) {
+//            appendQueryParam(url, "show_definition", true);
+//        }
 
         JSONObject response = execute(createGet(url.toString()), JSONObject::new);
         return response.getJSONArray("data");

@@ -2,13 +2,16 @@ package cz.cas.lib.metacheck.server.rest;
 
 import cz.cas.lib.metacheck.config.MetacheckConfigurationException;
 import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
+import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.db.filter.BatchFilter;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
+import cz.cas.lib.metacheck.metakat.MetakatOperator;
 import cz.cas.lib.metacheck.process.Process;
 import cz.cas.lib.metacheck.process.ProcessDispatcher;
 import cz.cas.lib.metacheck.server.rest.dto.BatchListResponse;
 import cz.cas.lib.metacheck.server.rest.dto.BatchResponse;
+import cz.cas.lib.metacheck.server.rest.dto.EngineResponse;
 import cz.cas.lib.metacheck.server.rest.utils.RestConfig;
 import cz.cas.lib.metacheck.utils.Utils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,11 +38,13 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.util.Collection;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.json.JSONArray;
 
 import static cz.cas.lib.metacheck.utils.Utils.parseTimestamp;
 import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.requireNonBlankFormParam;
@@ -54,6 +59,7 @@ public class BatchResource {
     private static final int DEFAULT_PAGE_SIZE = 100;
     private static final int MAX_PAGE_SIZE = 1000;
 
+    private final MetacheckConfiguration config;
     private final BatchManager batchManager;
 
     public BatchResource(
@@ -63,7 +69,7 @@ public class BatchResource {
             @Context UriInfo uriInfo,
             @Context HttpServletRequest httpRequest
     ) throws MetacheckConfigurationException {
-        MetacheckConfigurationFactory.getInstance().defaultInstance();
+        this.config = MetacheckConfigurationFactory.getInstance().defaultInstance();
         this.batchManager = BatchManager.getInstance();
     }
 
@@ -91,6 +97,20 @@ public class BatchResource {
                     .sorted(Comparator.comparing(path -> path.getFileName().toString(), String.CASE_INSENSITIVE_ORDER))
                     .map(path -> toResponsePath(parentPath, path))
                     .collect(Collectors.toList());
+        }
+    }
+
+    @GET
+    @Path(RestConfig.URL_PATH_ENGINES)
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<EngineResponse> listEngines() throws IOException {
+        try (MetakatOperator metakat = createMetakatOperator()) {
+            JSONArray engines = metakat.getEngines(null, null, null, true, false);
+            List<EngineResponse> response = new ArrayList<>(engines.length());
+            for (int i = 0; i < engines.length(); i++) {
+                response.add(EngineResponse.from(engines.getJSONObject(i)));
+            }
+            return response;
         }
     }
 
@@ -163,6 +183,7 @@ public class BatchResource {
     @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON})
     public Response addNewBatch(
             @FormParam(RestConfig.FOLDER_PARAM) @DefaultValue("") String folder,
+            @FormParam(RestConfig.ENGINE_PARAM) String engine,
             @FormParam(RestConfig.PROARC_BATCH_ID_PARAM) Integer proarcBatchId
     ) {
         requireNonBlankFormParam(folder, RestConfig.FOLDER_PARAM, "Batch folder must not be blank.");
@@ -180,6 +201,10 @@ public class BatchResource {
         return Response.accepted(BatchResponse.from(batch))
                 .location(URI.create(RestConfig.URL_API_VERSION_1 + "/" + RestConfig.URL_PATH_BATCH + "/" + batch.getId()))
                 .build();
+    }
+
+    protected MetakatOperator createMetakatOperator() {
+        return new MetakatOperator(config.getMetakatBaseUrl(), config.getMetakatApiKey());
     }
 
     @POST

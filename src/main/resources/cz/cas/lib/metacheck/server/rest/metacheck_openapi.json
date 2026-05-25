@@ -156,6 +156,7 @@
                 "default": {
                   "value": {
                     "folder": "proarc_users/batch-1",
+                    "engine": "Engine A",
                     "proarcBatchId": 42
                   }
                 }
@@ -288,6 +289,34 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/batch/engines": {
+      "get": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "List MetaKat engines",
+        "description": "Vrati aktivni MetaKat enginy dostupne pro vyber pri zakladani davky.",
+        "operationId": "listEngines",
+        "responses": {
+          "200": {
+            "description": "Available MetaKat engines.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -884,6 +913,13 @@
             "minLength": 1,
             "description": "Relativni cesta slozky batche od appHome. Proces odmita cesty mimo appHome; Windows .lnk zastupci na slozky jsou podporovane."
           },
+          "engine": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional MetaKat engine selected by the client. The value is currently accepted but not used during processing."
+          },
           "proarcBatchId": {
             "type": [
               "integer",
@@ -891,6 +927,41 @@
             ],
             "format": "int32",
             "description": "Optional ProArc batch identifier."
+          }
+        }
+      },
+      "Engine": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultEngine": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },
