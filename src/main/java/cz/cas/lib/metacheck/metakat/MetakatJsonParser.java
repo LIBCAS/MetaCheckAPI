@@ -48,6 +48,13 @@ public class MetakatJsonParser {
         this.appConfig = appConfig;
     }
 
+    public static Map<String, List<String>> getMetakatEnumValues() {
+        Map<String, List<String>> values = new LinkedHashMap<>();
+        values.put(FIELD_PAGE_TYPE, sortedValues(METAKAT_ENUM_VALUES.get(DEF_PAGE_TYPE)));
+        values.put(FIELD_SIDE, sortedValues(METAKAT_ENUM_VALUES.get(DEF_PAGE_SIDE_TYPE)));
+        return values;
+    }
+
     public List<ObjectInfoResponse> extractObjects(JSONObject metakat) {
         JSONArray elements = metakat.optJSONArray(FIELD_ELEMENTS);
         if (elements != null) {
@@ -272,6 +279,13 @@ public class MetakatJsonParser {
             values.add(array.getString(i));
         }
         return values;
+    }
+
+    private static List<String> sortedValues(Set<String> values) {
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        return values.stream().sorted().toList();
     }
 
     private static ElementInfoResponse createElementInfo(String field, JSONArray value, Object editedValue) {

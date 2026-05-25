@@ -9,6 +9,7 @@ public class RestConfig {
 
     public static final String URL_PATH_APPLICATION = "application";
     public static final String URL_PATH_CLIENT_CONFIG = "clientConfig";
+    public static final String URL_PATH_VALUE_MAP = "valuemap";
     public static final String URL_PATH_BATCH = "batch";
     public static final String URL_PATH_OBJECT = "object";
     public static final String URL_PATH_FOLDER = "folder";

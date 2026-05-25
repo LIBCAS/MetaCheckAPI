@@ -21,6 +21,7 @@ class OpenApiSpecificationTest {
         JSONObject paths = spec.getJSONObject("paths");
         assertTrue(paths.has("/application"));
         assertTrue(paths.has("/application/clientConfig"));
+        assertTrue(paths.has("/application/valuemap"));
         assertTrue(paths.has("/batch"));
         assertTrue(paths.has("/batch/folder"));
         assertTrue(paths.has("/batch/engines"));
@@ -117,6 +118,29 @@ class OpenApiSpecificationTest {
         assertEquals("#/components/responses/NotFound", get.getJSONObject("responses")
                 .getJSONObject("404")
                 .getString("$ref"));
+    }
+
+    @Test
+    void applicationValueMapDocumentsValueLists() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/application/valuemap")
+                .getJSONObject("get");
+
+        assertEquals("getValueMap", get.getString("operationId"));
+        assertEquals("#/components/schemas/ApplicationValueMap", get.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("$ref"));
+
+        JSONObject valueMap = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("ApplicationValueMap");
+        assertTrue(valueMap.getJSONObject("properties").has("values"));
+        assertTrue(valueMap.getJSONObject("properties").has("elementsByModel"));
     }
 
     @Test

@@ -74,6 +74,31 @@
         }
       }
     },
+    "/application/valuemap": {
+      "get": {
+        "tags": [
+          "Application"
+        ],
+        "summary": "Get application value map",
+        "description": "Vrati centralni seznam enumu a aplikacnich hodnot pouzivanych klientem.",
+        "operationId": "getValueMap",
+        "responses": {
+          "200": {
+            "description": "Application value map.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationValueMap"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/batch": {
       "get": {
         "tags": [
@@ -998,6 +1023,31 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "ApplicationValueMap": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Map of reusable value lists, for example batchState, elementInfoType, pageType and side."
+          },
+          "elementsByModel": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Configured metadata fields by Metakat object model."
           }
         }
       },

@@ -6,6 +6,7 @@ import cz.cas.lib.metacheck.config.MetacheckConfigurationFactory;
 import cz.cas.lib.metacheck.db.manager.VersionManager;
 import cz.cas.lib.metacheck.db.model.Version;
 import cz.cas.lib.metacheck.server.rest.dto.ApplicationInfoResponse;
+import cz.cas.lib.metacheck.server.rest.dto.ApplicationValueMapResponse;
 import cz.cas.lib.metacheck.server.rest.utils.RestConfig;
 import cz.cas.lib.metacheck.server.rest.utils.RestUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,6 +41,13 @@ public class ApplicationResource {
     @Produces(MediaType.APPLICATION_JSON)
     public ApplicationInfoResponse getApplicationInfo() {
         return ApplicationInfoResponse.from(appConfig, getDatabaseSchemaVersion());
+    }
+
+    @GET
+    @Path(RestConfig.URL_PATH_VALUE_MAP)
+    @Produces(MediaType.APPLICATION_JSON)
+    public ApplicationValueMapResponse getValueMap() {
+        return ApplicationValueMapResponse.from(appConfig);
     }
 
     @GET
