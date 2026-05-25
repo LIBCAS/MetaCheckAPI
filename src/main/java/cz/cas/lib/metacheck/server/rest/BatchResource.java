@@ -105,7 +105,7 @@ public class BatchResource {
     @Produces(MediaType.APPLICATION_JSON)
     public List<EngineResponse> listEngines() throws IOException {
         try (MetakatOperator metakat = createMetakatOperator()) {
-            JSONArray engines = metakat.getEngines(null, null, null, true, false);
+            JSONArray engines = metakat.getEngines();
             List<EngineResponse> response = new ArrayList<>(engines.length());
             for (int i = 0; i < engines.length(); i++) {
                 response.add(EngineResponse.from(engines.getJSONObject(i)));
