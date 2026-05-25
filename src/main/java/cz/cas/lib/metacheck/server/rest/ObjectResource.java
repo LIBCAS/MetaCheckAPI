@@ -271,7 +271,10 @@ public class ObjectResource {
     private static java.nio.file.Path requireMetakatJson(java.nio.file.Path batchFolder, Integer batchId) {
         java.nio.file.Path metakatJson = batchFolder.resolve(MetakatJsonParser.RESULT_JSON);
         if (!Files.isRegularFile(metakatJson)) {
-            throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
+            metakatJson = batchFolder.resolve(MetakatJsonParser.EDITED_RESULT_JSON);
+            if (!Files.isRegularFile(metakatJson)) {
+                throw new WebApplicationException("metakat.json not found for batchId=" + batchId, Response.Status.NOT_FOUND);
+            }
         }
         return metakatJson;
     }
