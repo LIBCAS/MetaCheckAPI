@@ -103,18 +103,33 @@ public class BatchManager {
 
     public Batch startWaitingBatch(Batch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
-        batch.setState(Batch.State.GENERATING);
+        Batch current = findBatch(batch.getId());
+        if (current.getState() == Batch.State.STOPPED) {
+            return current;
+        }
+        if (current.getState() != Batch.State.PLANNED && current.getState() != Batch.State.GENERATING) {
+            throw new WebApplicationException("Batch cannot be started from state " + current.getState(), Response.Status.CONFLICT);
+        }
+        current.setState(Batch.State.GENERATING);
 
-        return updateBatch(batch);
+        return updateBatch(current);
     }
 
     public Batch updateRunningLog(Batch batch, String log) {
         Objects.requireNonNull(batch, "batch must not be null");
 
-        batch.setState(Batch.State.GENERATING);
-        batch.setLog(appendLogLine(batch.getLog(), log));
+        Batch current = findBatch(batch.getId());
+        if (current.getState() == Batch.State.STOPPED) {
+            return current;
+        }
+        current.setState(Batch.State.GENERATING);
+        current.setLog(appendLogLine(current.getLog(), log));
 
-        return updateBatch(batch);
+        Batch updated = updateBatch(current);
+        batch.setLog(updated.getLog());
+        batch.setState(updated.getState());
+        batch.setUpdateDate(updated.getUpdateDate());
+        return updated;
     }
 
     private static String appendLogLine(String existingLog, String message) {
@@ -127,17 +142,53 @@ public class BatchManager {
 
     public Batch finishedWithError(Batch batch, Throwable t) {
         Objects.requireNonNull(batch, "batch must not be null");
+        Batch current = findBatch(batch.getId());
+        if (current.getState() == Batch.State.STOPPED) {
+            return current;
+        }
 
-        batch.setState(Batch.State.FAILED);
-        batch.setLog(toString(t));
+        current.setState(Batch.State.FAILED);
+        current.setLog(toString(t));
 
-        return updateBatch(batch);
+        return updateBatch(current);
     }
 
     public Batch finishedSuccesfully(Batch batch) {
-        batch.setState(Batch.State.GENERATED);
+        Batch current = findBatch(batch.getId());
+        if (current.getState() == Batch.State.STOPPED) {
+            return current;
+        }
+        current.setState(Batch.State.GENERATED);
 
+        return updateBatch(current);
+    }
+
+    public Batch stopBatch(Integer batchId) {
+        Objects.requireNonNull(batchId, "batchId must not be null");
+
+        Batch batch = findBatch(batchId);
+        if (batch.getState() != Batch.State.PLANNED && batch.getState() != Batch.State.GENERATING) {
+            throw new WebApplicationException("Batch cannot be stopped from state " + batch.getState(), Response.Status.CONFLICT);
+        }
+        batch.setState(Batch.State.STOPPED);
+        batch.setLog(appendLogLine(batch.getLog(), "Batch stopped by API request."));
         return updateBatch(batch);
+    }
+
+    public Batch restartBatch(Integer batchId) {
+        Objects.requireNonNull(batchId, "batchId must not be null");
+
+        Batch batch = findBatch(batchId);
+        if (batch.getState() != Batch.State.STOPPED && batch.getState() != Batch.State.FAILED) {
+            throw new WebApplicationException("Batch cannot be restarted from state " + batch.getState(), Response.Status.CONFLICT);
+        }
+        batch.setState(Batch.State.PLANNED);
+        batch.setLog(appendLogLine(batch.getLog(), "Batch restarted by API request."));
+        return updateBatch(batch);
+    }
+
+    public boolean isStopRequested(Integer batchId) {
+        return findBatch(batchId).getState() == Batch.State.STOPPED;
     }
 
     private static String toString(Throwable t) {

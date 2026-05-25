@@ -76,9 +76,15 @@ public final class Process implements Runnable {
 
     public Batch start() {
         Batch runningBatch = batchManager.startWaitingBatch(batch);
+        if (runningBatch.getState() == Batch.State.STOPPED) {
+            return runningBatch;
+        }
         try {
             processor.process(runningBatch);
             return batchManager.finishedSuccesfully(runningBatch);
+        } catch (BatchStoppedException ex) {
+            LOG.info("Batch processing stopped, id={}", runningBatch.getId());
+            return batchManager.findBatch(runningBatch.getId());
         } catch (Throwable t) {
             LOG.error("Batch processing failed, id={}", runningBatch.getId(), t);
             return batchManager.finishedWithError(runningBatch, t);

@@ -3,6 +3,7 @@ package cz.cas.lib.metacheck.metakat;
 import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
+import cz.cas.lib.metacheck.process.BatchStoppedException;
 import cz.cas.lib.metacheck.process.BatchProcessor;
 import java.io.IOException;
 import java.io.InputStream;
@@ -73,6 +74,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
 
         update(batch, "Found " + images.size() + " image(s), " + altoFiles.size()
                 + " ALTO file(s).");
+        stopIfRequested(batch);
 
         try (MetakatOperator metakat = operatorFactory.apply(config.getMetakatBaseUrl(), config.getMetakatApiKey())) {
             JSONArray jobImages = toJobImages(images);
@@ -82,10 +84,12 @@ public class MetakatBatchProcessor implements BatchProcessor {
             update(batch, "MetaKat job created: " + jobId);
             update(batch, "Uploading images to MetaKat job " + jobId);
             uploadFiles(batch, metakat, jobId, images, batchFolder, imageExtension, altoExtension);
+            stopIfRequested(batch);
             update(batch, "Uploaded " + images.size() + " image(s) to MetaKat job " + jobId);
 
             update(batch, "Waiting for MetaKat job " + jobId + " to finish");
             waitUntilDone(batch, metakat, jobId);
+            stopIfRequested(batch);
             Path resultZip = imageFolder.resolve(MetakatJsonParser.RESULT_ZIP);
             update(batch, "Downloading MetaKat result for job " + jobId);
             try (InputStream result = metakat.downloadResultIfDone(jobId)) {
@@ -108,6 +112,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
             String altoExtension
     ) throws IOException {
         for (int i = 0; i < images.size(); i++) {
+            stopIfRequested(batch);
             Path image = images.get(i);
             String imageName = image.getFileName().toString();
             metakat.uploadImage(jobId, imageName, image);
@@ -127,6 +132,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
         long deadline = System.currentTimeMillis() + timeout;
 
         while (true) {
+            stopIfRequested(batch);
             JSONObject job = metakat.getJob(jobId);
             String state = job.getString("state");
             double progress = job.optDouble("progress", 0.0);
@@ -212,7 +218,14 @@ public class MetakatBatchProcessor implements BatchProcessor {
     }
 
     private void update(Batch batch, String message) {
+        stopIfRequested(batch);
         LOG.info("Batch id={} - {}", batch.getId(), message);
         batchManager.updateRunningLog(batch, message);
+    }
+
+    private void stopIfRequested(Batch batch) {
+        if (Thread.currentThread().isInterrupted() || batchManager.isStopRequested(batch.getId())) {
+            throw new BatchStoppedException(batch.getId());
+        }
     }
 }

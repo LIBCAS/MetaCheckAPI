@@ -3,6 +3,7 @@ package cz.cas.lib.metacheck.process;
 import java.lang.Thread.UncaughtExceptionHandler;
 import java.sql.Timestamp;
 import java.util.Comparator;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -13,6 +14,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -29,6 +31,7 @@ public final class ProcessDispatcher {
     private static ProcessDispatcher INSTANCE = new ProcessDispatcher();
 
     private final int threadCount;
+    private final Map<Integer, Future<Process>> scheduledProcesses = new ConcurrentHashMap<>();
     private ExecutorService pool;
 
     public ProcessDispatcher() {
@@ -83,7 +86,14 @@ public final class ProcessDispatcher {
     }
 
     public Future<Process> addProcess(Process process) {
-        return addTask(process);
+        Future<Process> future = addTask(process);
+        scheduledProcesses.put(process.getBatch().getId(), future);
+        return future;
+    }
+
+    public boolean cancelProcess(Integer batchId) {
+        Future<Process> future = scheduledProcesses.remove(batchId);
+        return future != null && future.cancel(true);
     }
 
     <T extends Runnable> Future<T> addTask(T task) {

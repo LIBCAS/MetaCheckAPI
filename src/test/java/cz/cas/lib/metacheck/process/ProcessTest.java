@@ -1,6 +1,7 @@
 package cz.cas.lib.metacheck.process;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cz.cas.lib.metacheck.db.empireDb.EmpireConfiguration;
@@ -27,6 +28,32 @@ class ProcessTest {
     }
 
     @Test
+    void stoppedBatchIsNotProcessed() {
+        BatchManager batchManager = new BatchManager(initFactory());
+        Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
+        batchManager.stopBatch(batch.getId());
+
+        Batch result = new Process(batch, batchManager, processed -> {
+            throw new AssertionError("Stopped batch must not be processed.");
+        }).start();
+
+        assertEquals(Batch.State.STOPPED, result.getState());
+    }
+
+    @Test
+    void stoppedBatchCanBeRestartedFromBeginning() {
+        BatchManager batchManager = new BatchManager(initFactory());
+        Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
+        batchManager.stopBatch(batch.getId());
+
+        Batch restarted = batchManager.restartBatch(batch.getId());
+        Batch result = new Process(restarted, batchManager, processed -> assertEquals(batch.getId(), processed.getId())).start();
+
+        assertEquals(Batch.State.GENERATED, result.getState());
+        assertTrue(restarted.getLog().contains("Batch restarted by API request."));
+    }
+
+    @Test
     void dispatcherRunsScheduledProcess() throws Exception {
         BatchManager batchManager = new BatchManager(initFactory());
         Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
@@ -37,6 +64,7 @@ class ProcessTest {
             Future<Process> future = dispatcher.addProcess(new Process(batch, batchManager, processed -> {
             }));
             future.get();
+            assertFalse(dispatcher.cancelProcess(batch.getId()));
         } finally {
             dispatcher.stopNow();
         }

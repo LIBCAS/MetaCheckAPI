@@ -19,6 +19,7 @@ import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.ServerErrorException;
@@ -176,6 +177,31 @@ public class BatchResource {
             throw new ServerErrorException("Batch was created, but process scheduling failed.", Response.Status.SERVICE_UNAVAILABLE, ex);
         }
 
+        return Response.accepted(BatchResponse.from(batch))
+                .location(URI.create(RestConfig.URL_API_VERSION_1 + "/" + RestConfig.URL_PATH_BATCH + "/" + batch.getId()))
+                .build();
+    }
+
+    @POST
+    @Path("{batchId}/stop")
+    @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON})
+    public Response stopBatch(@PathParam("batchId") Integer batchId) {
+        Batch batch = batchManager.stopBatch(batchId);
+        ProcessDispatcher.getDefault().cancelProcess(batchId);
+        return Response.ok(BatchResponse.from(batch)).build();
+    }
+
+    @POST
+    @Path("{batchId}/restart")
+    @Produces({MediaType.APPLICATION_XML, MediaType.APPLICATION_JSON})
+    public Response restartBatch(@PathParam("batchId") Integer batchId) {
+        Batch batch = batchManager.restartBatch(batchId);
+        try {
+            ProcessDispatcher.getDefault().addProcess(Process.resume(batch, batchManager));
+        } catch (RuntimeException ex) {
+            batchManager.finishedWithError(batch, ex);
+            throw new ServerErrorException("Batch was restarted, but process scheduling failed.", Response.Status.SERVICE_UNAVAILABLE, ex);
+        }
         return Response.accepted(BatchResponse.from(batch))
                 .location(URI.create(RestConfig.URL_API_VERSION_1 + "/" + RestConfig.URL_PATH_BATCH + "/" + batch.getId()))
                 .build();

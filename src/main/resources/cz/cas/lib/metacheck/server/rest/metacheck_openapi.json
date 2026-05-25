@@ -295,6 +295,99 @@
         }
       }
     },
+    "/batch/{batchId}/stop": {
+      "post": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Stop batch",
+        "description": "Zastavi batch ve stavu PLANNED nebo GENERATING. Cekajici proces se zrusi; bezici proces ukonci zpracovani pri nejblizsi kontrole stop pozadavku.",
+        "operationId": "stopBatch",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stopped batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/batch/{batchId}/restart": {
+      "post": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Restart batch",
+        "description": "Znovu naplanuje batch ve stavu STOPPED nebo FAILED. Zpracovani zacina od zacatku nad stejnou slozkou.",
+        "operationId": "restartBatch",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchIdPath"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Batch was restarted and scheduled for processing.",
+            "headers": {
+              "Location": {
+                "description": "Relative URL of the restarted batch.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/object": {
       "get": {
         "tags": [
@@ -576,6 +669,15 @@
         "name": "batchId",
         "in": "query",
         "required": false,
+        "schema": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "BatchIdPath": {
+        "name": "batchId",
+        "in": "path",
+        "required": true,
         "schema": {
           "type": "integer",
           "format": "int32"
