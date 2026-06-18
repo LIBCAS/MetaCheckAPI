@@ -29,6 +29,7 @@ public class MetakatJsonParser {
     private static final String FIELD_ELEMENTS = "elements";
     private static final String FIELD_ELEMENT_ID = "id";
     private static final String FIELD_ELEMENT_TYPE = "type";
+    private static final String FIELD_UUID_RESPONSE = "uuid";
     private static final String FIELD_EDITED_BY_METACHECK = "editedByMetacheck";
     private static final String FIELD_PAGE_TO_IMAGE_MAPPING = "page_to_image_mapping";
     private static final String FIELD_ABSTRACT_JSON = "abstract";
@@ -81,6 +82,7 @@ public class MetakatJsonParser {
 
         List<ElementInfoResponse> metadata = new ArrayList<>();
         JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
+        addMetadataField(metadata, FIELD_ELEMENT_ID, element.opt(FIELD_ELEMENT_ID), editedByMetacheck);
         for (String field : allElementsForModel(model)) {
             addMetadataField(metadata, field, element.opt(field), editedByMetacheck);
         }
@@ -324,14 +326,26 @@ public class MetakatJsonParser {
     }
 
     private static ElementInfoType responseField(String field) {
-        return ElementInfoType.valueOf(FIELD_ABSTRACT_JSON.equals(field) ? FIELD_ABSTRACT_RESPONSE : field);
+        if (FIELD_ABSTRACT_JSON.equals(field)) {
+            return ElementInfoType.valueOf(FIELD_ABSTRACT_RESPONSE);
+        }
+        if (FIELD_ELEMENT_ID.equals(field)) {
+            return ElementInfoType.valueOf(FIELD_UUID_RESPONSE);
+        }
+        return ElementInfoType.valueOf(field);
     }
 
     private static String responseFieldToJsonField(String field) {
         if (field == null || field.isBlank()) {
             return null;
         }
-        return FIELD_ABSTRACT_RESPONSE.equals(field) ? FIELD_ABSTRACT_JSON : field;
+        if (FIELD_ABSTRACT_RESPONSE.equals(field)) {
+            return FIELD_ABSTRACT_JSON;
+        }
+        if (FIELD_UUID_RESPONSE.equals(field)) {
+            return FIELD_ELEMENT_ID;
+        }
+        return field;
     }
 
     private List<ObjectInfoResponse> extractElements(JSONArray elements) {
@@ -371,6 +385,7 @@ public class MetakatJsonParser {
     private List<ObjectElementInfoResponse> objectMetadata(String model, JSONObject element) {
         List<ObjectElementInfoResponse> metadata = new ArrayList<>();
         JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
+        addObjectMetadataField(metadata, FIELD_ELEMENT_ID, element.opt(FIELD_ELEMENT_ID), editedByMetacheck);
         for (String field : allElementsForModel(model)) {
             addObjectMetadataField(metadata, field, element.opt(field), editedByMetacheck);
         }

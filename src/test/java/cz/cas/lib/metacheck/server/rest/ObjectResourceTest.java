@@ -47,6 +47,11 @@ class ObjectResourceTest {
                       "originalValue": "NormalPage",
                       "editedValue": null,
                       "percentage": "0.76"
+                    },
+                    {
+                      "field": "uuid",
+                      "originalValue": "33333333-3333-3333-3333-333333333333",
+                      "editedValue": "44444444-4444-4444-4444-444444444444"
                     }
                   ]
                 }

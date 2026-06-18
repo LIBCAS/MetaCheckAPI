@@ -199,7 +199,8 @@ class MetakatJsonParserTest {
 
         assertEquals("33333333-3333-3333-3333-333333333333", metadata.uuid);
         assertEquals("page", metadata.model);
-        assertEquals(4, metadata.elementsInfoResponse.size());
+        assertEquals(5, metadata.elementsInfoResponse.size());
+        assertElement(metadata, ElementInfoType.uuid, "33333333-3333-3333-3333-333333333333", null);
         assertElement(metadata, ElementInfoType.pageIndex, "1", null);
         assertElement(metadata, ElementInfoType.pageNumber, "1", "0.82");
         assertElement(metadata, ElementInfoType.pageType, "NormalPage", "0.76");
@@ -347,6 +348,11 @@ class MetakatJsonParserTest {
                               "percentage": "0.71"
                             },
                             {
+                              "field": "uuid",
+                              "originalValue": "44444444-4444-4444-4444-444444444444",
+                              "editedValue": "55555555-5555-5555-5555-555555555555"
+                            },
+                            {
                               "field": "author",
                               "originalValue": "Author A",
                               "editedValue": "Edited Author A",
@@ -366,6 +372,7 @@ class MetakatJsonParserTest {
         JSONObject editedByMetacheck = metakat.getJSONArray("elements").getJSONObject(0).getJSONObject("editedByMetacheck");
         assertTrue(replaced);
         assertEquals("Edited summary", editedByMetacheck.getString("abstract"));
+        assertEquals("55555555-5555-5555-5555-555555555555", editedByMetacheck.getString("id"));
         assertEquals("Edited Author A", editedByMetacheck.getJSONArray("author").getString(0));
         assertEquals("Edited Author B", editedByMetacheck.getJSONArray("author").getString(1));
     }
