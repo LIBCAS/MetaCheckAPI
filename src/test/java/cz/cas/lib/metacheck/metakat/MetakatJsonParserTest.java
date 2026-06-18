@@ -47,7 +47,10 @@ class MetakatJsonParserTest {
                       "pageIndex": [1, 0.91],
                       "pageNumber": ["1", 0.82, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
                       "pageType": ["NormalPage", 0.76],
-                      "side": ["single_page", 0.88]
+                      "side": ["single_page", 0.88],
+                      "editedByMetacheck": {
+                        "pageNumber": "2"
+                      }
                     },
                     {
                       "type": "title",
@@ -70,6 +73,10 @@ class MetakatJsonParserTest {
         assertEquals("33333333-3333-3333-3333-333333333333", objects.get(2).uuid);
         assertEquals("page", objects.get(2).model);
         assertEquals(0.76, objects.get(2).percentage);
+        assertObjectElement(objects.get(2), ElementInfoType.pageIndex, "1");
+        assertObjectElement(objects.get(2), ElementInfoType.pageNumber, "2");
+        assertObjectElement(objects.get(2), ElementInfoType.pageType, "NormalPage");
+        assertObjectElement(objects.get(2), ElementInfoType.side, "single_page");
     }
 
     @Test
@@ -163,6 +170,7 @@ class MetakatJsonParserTest {
         assertEquals("title", objects.get(0).model);
         assertEquals("22222222-2222-2222-2222-222222222222", objects.get(1).uuid);
         assertEquals("volume", objects.get(1).model);
+        assertTrue(objects.get(0).elementsInfoResponse.isEmpty());
     }
 
     @Test
@@ -487,6 +495,17 @@ class MetakatJsonParserTest {
                         && java.util.Objects.equals(editedValue, element.editedValue)
                         && java.util.Objects.equals(percentage, element.percentage));
         assertEquals(true, found, "Missing metadata field: " + field);
+    }
+
+    private static void assertObjectElement(
+            ObjectInfoResponse object,
+            ElementInfoType field,
+            String value
+    ) {
+        boolean found = object.elementsInfoResponse.stream().anyMatch(element ->
+                element.field == field
+                        && java.util.Objects.equals(value, element.value));
+        assertEquals(true, found, "Missing object metadata field: " + field);
     }
 
     private MetacheckConfiguration config() throws Exception {

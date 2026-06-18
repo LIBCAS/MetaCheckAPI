@@ -4,6 +4,7 @@ import cz.cas.lib.metacheck.config.MetacheckConfiguration;
 import cz.cas.lib.metacheck.server.rest.dto.ElementInfoResponse;
 import cz.cas.lib.metacheck.server.rest.dto.ElementInfoType;
 import cz.cas.lib.metacheck.server.rest.dto.MetadataResponse;
+import cz.cas.lib.metacheck.server.rest.dto.ObjectElementInfoResponse;
 import cz.cas.lib.metacheck.server.rest.dto.ObjectInfoResponse;
 import java.io.IOException;
 import java.io.InputStream;
@@ -318,8 +319,12 @@ public class MetakatJsonParser {
 
     private static ElementInfoResponse createElementInfo(String field) {
         ElementInfoResponse response = new ElementInfoResponse();
-        response.field = ElementInfoType.valueOf(FIELD_ABSTRACT_JSON.equals(field) ? FIELD_ABSTRACT_RESPONSE : field);
+        response.field = responseField(field);
         return response;
+    }
+
+    private static ElementInfoType responseField(String field) {
+        return ElementInfoType.valueOf(FIELD_ABSTRACT_JSON.equals(field) ? FIELD_ABSTRACT_RESPONSE : field);
     }
 
     private static String responseFieldToJsonField(String field) {
@@ -360,7 +365,54 @@ public class MetakatJsonParser {
             case "volume" -> countPercentage(element, appConfig.getElementsVolume());
             default -> 0.0;
         };
-        result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, percentage));
+        result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, percentage, objectMetadata(model, element)));
+    }
+
+    private List<ObjectElementInfoResponse> objectMetadata(String model, JSONObject element) {
+        List<ObjectElementInfoResponse> metadata = new ArrayList<>();
+        JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
+        for (String field : allElementsForModel(model)) {
+            addObjectMetadataField(metadata, field, element.opt(field), editedByMetacheck);
+        }
+        return metadata;
+    }
+
+    private static void addObjectMetadataField(
+            List<ObjectElementInfoResponse> metadata,
+            String field,
+            Object value,
+            JSONObject editedByMetacheck
+    ) {
+        Object editedValue = editedByMetacheck == null ? null : editedByMetacheck.opt(field);
+        if (value instanceof JSONArray array && containsMetadataValues(array)) {
+            for (int i = 0; i < array.length(); i++) {
+                Object item = array.get(i);
+                if (item instanceof JSONArray itemArray) {
+                    metadata.add(createObjectElementInfo(field, itemArray, editedValueAt(editedValue, i)));
+                }
+            }
+            return;
+        }
+
+        metadata.add(createObjectElementInfo(field, value, editedValue));
+    }
+
+    private static ObjectElementInfoResponse createObjectElementInfo(String field, Object value, Object editedValue) {
+        String responseValue = stringValue(editedValue);
+        if (responseValue == null) {
+            responseValue = originalValue(value);
+        }
+        return new ObjectElementInfoResponse(responseField(field), responseValue);
+    }
+
+    private static String originalValue(Object value) {
+        if (value instanceof JSONArray array) {
+            if (array.length() > 0 && !array.isNull(0)) {
+                return String.valueOf(array.get(0));
+            }
+            return null;
+        }
+        return stringValue(value);
     }
 
     private double countPercentage(JSONObject element, List<String> keys) {

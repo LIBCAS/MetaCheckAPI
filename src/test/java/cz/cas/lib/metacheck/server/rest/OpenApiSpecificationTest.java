@@ -200,6 +200,16 @@ class OpenApiSpecificationTest {
 
         assertEquals("array", responseSchema.getString("type"));
         assertEquals("#/components/schemas/ObjectInfo", responseSchema.getJSONObject("items").getString("$ref"));
+
+        JSONObject objectInfo = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("schemas")
+                .getJSONObject("ObjectInfo");
+        assertTrue(objectInfo.getJSONObject("properties").has("elementsInfoResponse"));
+        assertEquals("#/components/schemas/ObjectElementInfo", objectInfo.getJSONObject("properties")
+                .getJSONObject("elementsInfoResponse")
+                .getJSONObject("items")
+                .getString("$ref"));
     }
 
     @Test

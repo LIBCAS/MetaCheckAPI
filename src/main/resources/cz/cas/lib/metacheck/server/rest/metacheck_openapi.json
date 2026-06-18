@@ -1132,7 +1132,8 @@
         "additionalProperties": false,
         "required": [
           "uuid",
-          "model"
+          "model",
+          "elementsInfoResponse"
         ],
         "properties": {
           "uuid": {
@@ -1147,6 +1148,13 @@
             "type": "number",
             "format": "double",
             "description": "Nejnizsi confidence hodnota z povinnych poli objektu podle modelu; 0 pokud ji nelze urcit."
+          },
+          "elementsInfoResponse": {
+            "type": "array",
+            "description": "Zjednodusena metadata objektu pro seznam objektu. Hodnota je editedValue, pokud existuje, jinak originalValue.",
+            "items": {
+              "$ref": "#/components/schemas/ObjectElementInfo"
+            }
           }
         }
       },
@@ -1257,6 +1265,25 @@
               "null"
             ],
             "description": "Confidence hodnota z metakat.json, pokud je u pole dostupna."
+          }
+        }
+      },
+      "ObjectElementInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field"
+        ],
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/ElementInfoType"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Upravena hodnota pole, pokud existuje, jinak puvodni hodnota pole z metakat.json."
           }
         }
       },
