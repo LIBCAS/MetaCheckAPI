@@ -145,6 +145,15 @@ class OpenApiSpecificationTest {
 
     @Test
     void batchListDocumentsJsonResponseOnly() throws Exception {
+        JSONObject get = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/batch")
+                .getJSONObject("get");
+
+        String parameters = get.getJSONArray("parameters").toString();
+        assertTrue(parameters.contains("BatchFolder"));
+        assertFalse(parameters.contains("BatchPath"));
+
         JSONObject content = loadSpec()
                 .getJSONObject("paths")
                 .getJSONObject("/batch")
@@ -162,6 +171,16 @@ class OpenApiSpecificationTest {
                 .getJSONObject("Batch");
         assertTrue(batch.getJSONObject("properties").has("batchId"));
         assertFalse(batch.getJSONObject("properties").has("id"));
+
+        JSONObject batchFolder = loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("parameters")
+                .getJSONObject("BatchFolder");
+        assertEquals("folder", batchFolder.getString("name"));
+        assertFalse(loadSpec()
+                .getJSONObject("components")
+                .getJSONObject("parameters")
+                .has("BatchPath"));
     }
 
     @Test

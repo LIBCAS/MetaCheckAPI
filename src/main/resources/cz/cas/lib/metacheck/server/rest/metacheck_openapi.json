@@ -114,7 +114,7 @@
             "$ref": "#/components/parameters/BatchState"
           },
           {
-            "$ref": "#/components/parameters/BatchPath"
+            "$ref": "#/components/parameters/BatchFolder"
           },
           {
             "$ref": "#/components/parameters/BatchLog"
@@ -819,8 +819,8 @@
         },
         "description": "Opakovatelny query parametr, napriklad ?state=PLANNED&state=FAILED."
       },
-      "BatchPath": {
-        "name": "path",
+      "BatchFolder": {
+        "name": "folder",
         "in": "query",
         "required": false,
         "schema": {
