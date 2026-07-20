@@ -32,6 +32,7 @@ import static cz.cas.lib.metacheck.utils.Utils.resolveImageFolderPath;
 public class MetakatBatchProcessor implements BatchProcessor {
 
     private static final Logger LOG = LogManager.getLogger(MetakatBatchProcessor.class);
+    private static final String PACKAGE_INFO_JSON = "packageInfo.json";
 
     private final MetacheckConfiguration config;
     private final BatchManager batchManager;
@@ -67,6 +68,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
 
         List<Path> images = listFilesByExtension(imageFolder, imageExtension);
         List<Path> altoFiles = listFilesByExtension(batchFolder, altoExtension);
+        Optional<Path> packageInfo = findPackageInfo(batchFolder, imageFolder);
 
         if (images.isEmpty()) {
             throw new IOException("No image files with extension " + imageExtension + " found in " + imageFolder);
@@ -74,14 +76,21 @@ public class MetakatBatchProcessor implements BatchProcessor {
 
         update(batch, "Found " + images.size() + " image(s), " + altoFiles.size()
                 + " ALTO file(s).");
+        packageInfo.ifPresent(path -> update(batch, "Found " + PACKAGE_INFO_JSON + ": " + path));
         stopIfRequested(batch);
 
         try (MetakatOperator metakat = operatorFactory.apply(config.getMetakatBaseUrl(), config.getMetakatApiKey())) {
             JSONArray jobImages = toJobImages(images);
-            JSONObject job = metakat.createJob(jobImages, false, !altoFiles.isEmpty());
+            JSONObject job = metakat.createJob(jobImages, packageInfo.isPresent(), !altoFiles.isEmpty());
             String jobId = job.getString("id");
 
             update(batch, "MetaKat job created: " + jobId);
+            if (packageInfo.isPresent()) {
+                update(batch, "Uploading " + PACKAGE_INFO_JSON + " to MetaKat job " + jobId);
+                metakat.uploadProarcJson(jobId, packageInfo.get());
+                update(batch, "Uploaded " + PACKAGE_INFO_JSON + " to MetaKat job " + jobId);
+            }
+
             update(batch, "Uploading images to MetaKat job " + jobId);
             uploadFiles(batch, metakat, jobId, images, batchFolder, imageExtension, altoExtension);
             stopIfRequested(batch);
@@ -100,6 +109,20 @@ public class MetakatBatchProcessor implements BatchProcessor {
             copyResultJson(imageFolder, batchFolder);
             update(batch, "MetaKat result downloaded and copied to " + batchFolder.resolve(RESULT_JSON));
         }
+    }
+
+    private Optional<Path> findPackageInfo(Path batchFolder, Path imageFolder) {
+        Path packageInfo = imageFolder.resolve(PACKAGE_INFO_JSON);
+        if (Files.isRegularFile(packageInfo)) {
+            return Optional.of(packageInfo);
+        }
+        if (!batchFolder.equals(imageFolder)) {
+            packageInfo = batchFolder.resolve(PACKAGE_INFO_JSON);
+            if (Files.isRegularFile(packageInfo)) {
+                return Optional.of(packageInfo);
+            }
+        }
+        return Optional.empty();
     }
 
     private void uploadFiles(

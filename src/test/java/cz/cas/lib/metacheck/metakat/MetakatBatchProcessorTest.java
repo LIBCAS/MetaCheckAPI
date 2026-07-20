@@ -76,6 +76,7 @@ class MetakatBatchProcessorTest {
         Files.writeString(importFolder.resolve("page_001.full.jpg"), "image");
         Files.writeString(batchFolder.resolve("page_001.xml"), "<alto/>");
         Files.writeString(batchFolder.resolve("page_001.txt"), "ocr");
+        Files.writeString(importFolder.resolve("packageInfo.json"), "{\"type\":\"monograph\"}");
 
         Batch batch = batchManager.addNewBatch("batch", null);
         FakeMetakatOperator operator = new FakeMetakatOperator();
@@ -84,9 +85,13 @@ class MetakatBatchProcessorTest {
 
         assertEquals(1, operator.uploadedImages);
         assertEquals(1, operator.uploadedAlto);
+        assertEquals(1, operator.uploadedProarcJson);
+        assertTrue(operator.metaJsonRequired);
+        assertEquals("{\"type\":\"monograph\"}", operator.uploadedProarcJsonText);
         assertTrue(Files.exists(importFolder.resolve("metakat.json")));
         assertTrue(Files.exists(batchFolder.resolve("metakat.json")));
         assertTrue(batch.getLog().contains("Found 1 image(s), 1 ALTO file(s)."));
+        assertTrue(batch.getLog().contains("Uploaded packageInfo.json to MetaKat job job-1"));
     }
 
     @Test
@@ -109,6 +114,31 @@ class MetakatBatchProcessorTest {
 
         assertEquals(1, operator.uploadedImages);
         assertTrue(Files.exists(batchFolder.resolve("metakat.json")));
+    }
+
+    @Test
+    void uploadsPackageInfoFromBatchFolderWhenImportFolderDoesNotContainIt() throws Exception {
+        MetacheckConfiguration config = config("""
+                proarc.connected=true
+                proarc.importFolder=import
+                metakat.baseUrl=http://metakat.example
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
+                """);
+        BatchManager batchManager = new BatchManager(initFactory());
+        Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
+        Path importFolder = Files.createDirectory(batchFolder.resolve("import"));
+        Files.writeString(importFolder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(batchFolder.resolve("packageInfo.json"), "{\"from\":\"batch\"}");
+
+        Batch batch = batchManager.addNewBatch("batch", null);
+        FakeMetakatOperator operator = new FakeMetakatOperator();
+
+        new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
+
+        assertEquals(1, operator.uploadedProarcJson);
+        assertTrue(operator.metaJsonRequired);
+        assertEquals("{\"from\":\"batch\"}", operator.uploadedProarcJsonText);
     }
 
     @Test
@@ -150,6 +180,9 @@ class MetakatBatchProcessorTest {
     private static final class FakeMetakatOperator extends MetakatOperator {
         private int uploadedImages;
         private int uploadedAlto;
+        private int uploadedProarcJson;
+        private boolean metaJsonRequired;
+        private String uploadedProarcJsonText;
 
         private FakeMetakatOperator() {
             super("http://metakat.example", "test-key");
@@ -157,6 +190,7 @@ class MetakatBatchProcessorTest {
 
         @Override
         public JSONObject createJob(JSONArray images, boolean metaJsonRequired, boolean altoRequired) {
+            this.metaJsonRequired = metaJsonRequired;
             return new JSONObject().put("id", "job-1");
         }
 
@@ -169,6 +203,13 @@ class MetakatBatchProcessorTest {
         @Override
         public JSONObject uploadAltoXml(String jobId, String imageName, Path altoXmlPath) {
             uploadedAlto++;
+            return new JSONObject();
+        }
+
+        @Override
+        public JSONObject uploadProarcJson(String jobId, Path proarcJsonPath) throws IOException {
+            uploadedProarcJson++;
+            uploadedProarcJsonText = Files.readString(proarcJsonPath);
             return new JSONObject();
         }
 

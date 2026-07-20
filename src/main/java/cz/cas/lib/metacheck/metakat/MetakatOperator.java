@@ -155,12 +155,8 @@ public class MetakatOperator extends AbstractHttpClient {
         );
     }
 
-    public JSONObject uploadProarcJson(String jobId, JSONObject proarcJson) throws IOException {
-        return uploadProarcJson(jobId, proarcJson.toString());
-    }
-
-    public JSONObject uploadProarcJson(String jobId, JSONArray proarcJson) throws IOException {
-        return uploadProarcJson(jobId, proarcJson.toString());
+    public JSONObject uploadProarcJson(String jobId, Path proarcJsonPath) throws IOException {
+        return uploadProarcJson(jobId, Files.readString(proarcJsonPath, StandardCharsets.UTF_8));
     }
 
     public JSONObject uploadProarcJson(String jobId, String proarcJson) throws IOException {

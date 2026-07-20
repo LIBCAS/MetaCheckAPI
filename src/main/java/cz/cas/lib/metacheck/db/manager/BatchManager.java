@@ -148,7 +148,7 @@ public class BatchManager {
         }
 
         current.setState(Batch.State.FAILED);
-        current.setLog(toString(t));
+        current.setLog(appendLogLine(batch.getLog(), toString(t)));
 
         return updateBatch(current);
     }
