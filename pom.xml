@@ -6,7 +6,7 @@
 
     <groupId>cz.cas.lib.metacheck</groupId>
     <artifactId>Metacheck</artifactId>
-    <version>1.0.3</version>
+    <version>1.0.4</version>
     <packaging>war</packaging>
     <name>Metacheck Web Application</name>
 
