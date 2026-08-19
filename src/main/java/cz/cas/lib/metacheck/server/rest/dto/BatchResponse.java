@@ -9,6 +9,7 @@ public class BatchResponse {
     public Timestamp updateDate;
     public Batch.State state;
     public Integer proarcBatchId;
+    public String engine;
     public String path;
     public String log;
 
@@ -24,6 +25,7 @@ public class BatchResponse {
         response.proarcBatchId = batch.getProarcBatchId();
         response.path = batch.getPath();
         response.log = batch.getLog();
+        response.engine = batch.getEngine();
         return response;
     }
 }
