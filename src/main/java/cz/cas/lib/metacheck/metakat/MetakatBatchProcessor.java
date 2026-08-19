@@ -81,7 +81,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
 
         try (MetakatOperator metakat = operatorFactory.apply(config.getMetakatBaseUrl(), config.getMetakatApiKey())) {
             JSONArray jobImages = toJobImages(images);
-            JSONObject job = metakat.createJob(jobImages, packageInfo.isPresent(), !altoFiles.isEmpty());
+            JSONObject job = metakat.createJob(jobImages, packageInfo.isPresent(), batch.getEngine(), !altoFiles.isEmpty());
             String jobId = job.getString("id");
 
             update(batch, "MetaKat job created: " + jobId);

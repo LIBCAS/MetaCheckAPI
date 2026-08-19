@@ -87,7 +87,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
         Objects.requireNonNull(filter, "filter must not be null");
 
         DBCommand cmd = database.createCommand();
-        cmd.select(table.id, table.createDate, table.updateDate, table.state, table.proarcBatchId, table.path, table.log);
+        cmd.select(table.id, table.createDate, table.updateDate, table.state, table.proarcBatchId, table.path, table.log, table.engine);
         addWhereByFilter(cmd, filter);
 
         EmpireUtils.addOrderBy(cmd, filter.getOrderBy(), filter.getOrderSort(), table.id, true);
@@ -153,6 +153,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
             record.setValue(table.createDate, batch.getCreateDate());
             record.setValue(table.updateDate, batch.getUpdateDate());
             record.setValue(table.path, batch.getPath());
+            record.setValue(table.engine, batch.getEngine());
             record.setValue(table.proarcBatchId, batch.getProarcBatchId());
             return record;
         } else {
@@ -169,6 +170,7 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
         targetBatch.setProarcBatchId(record.isNull(table.proarcBatchId) ? null : record.getInt(table.proarcBatchId));
         targetBatch.setPath(record.getString(table.path));
         targetBatch.setLog(record.getString(table.log));
+        targetBatch.setEngine(record.getString(table.engine));
         return Optional.of(targetBatch);
     }
 
@@ -216,6 +218,9 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
         }
         if (filter.getUpdateDateTo() != null) {
             cmd.where(table.updateDate.isLessOrEqual(filter.getUpdateDateTo()));
+        }
+        if (filter.getEngine() != null) {
+            cmd.where(table.engine.is(filter.getEngine()));
         }
     }
 

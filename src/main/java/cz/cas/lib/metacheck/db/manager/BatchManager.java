@@ -51,10 +51,11 @@ public class BatchManager {
         this.daos = daos;
     }
 
-    public Batch addNewBatch(String path, Integer proarcBatchId) {
+    public Batch addNewBatch(String path, Integer proarcBatchId, String engine) {
         Batch batch = new Batch();
         batch.setPath(path);
         batch.setProarcBatchId(proarcBatchId);
+        batch.setEngine(engine);
         batch.setState(Batch.State.PLANNED);
 
         return updateBatch(batch);

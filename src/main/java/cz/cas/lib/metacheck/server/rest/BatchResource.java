@@ -188,7 +188,7 @@ public class BatchResource {
     ) {
         requireNonBlankFormParam(folder, RestConfig.FOLDER_PARAM, "Batch folder must not be blank.");
 
-        Process process = Process.prepare(folder, proarcBatchId, batchManager);
+        Process process = Process.prepare(folder, proarcBatchId, engine, batchManager);
         Batch batch = process.getBatch();
 
         try {

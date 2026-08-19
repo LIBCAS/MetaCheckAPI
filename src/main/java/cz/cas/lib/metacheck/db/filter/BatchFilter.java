@@ -28,6 +28,7 @@ public final class BatchFilter {
     private String path;
     private List<Batch.State> states;
     private Integer proarcBatchId;
+    private String engine;
     private String log;
 
     private String orderBy;
@@ -82,6 +83,10 @@ public final class BatchFilter {
         return proarcBatchId;
     }
 
+    public String getEngine() {
+        return engine;
+    }
+
     public String getLog() {
         return log;
     }
@@ -114,6 +119,7 @@ public final class BatchFilter {
         private List<Batch.State> states;
         private String log;
         private Integer proarcBatchId;
+        private String engine;
         private String orderBy;
         private String orderSort;
         private Integer limit = DEFAULT_LIMIT;
@@ -182,6 +188,11 @@ public final class BatchFilter {
             return this;
         }
 
+        public Builder engine(String engine) {
+            this.engine = engine;
+            return this;
+        }
+
         public Builder orderBy(String orderBy) {
             this.orderBy = orderBy;
             return this;
@@ -229,6 +240,7 @@ public final class BatchFilter {
             filter.states = this.states;
             filter.proarcBatchId = this.proarcBatchId;
             filter.log = this.log;
+            filter.engine = this.engine;
             filter.orderBy = this.orderBy;
             filter.orderSort = this.orderSort;
             filter.limit = this.limit;

@@ -61,8 +61,8 @@ public class MetakatOperator extends AbstractHttpClient {
         return response.getJSONArray("data");
     }
 
-    public JSONObject createJob(JSONArray images, boolean metaJsonRequired, boolean altoRequired) throws IOException {
-        return createJob(images, metaJsonRequired, altoRequired, null, null, null);
+    public JSONObject createJob(JSONArray images, boolean metaJsonRequired, String engine, boolean altoRequired) throws IOException {
+        return createJob(images, metaJsonRequired, altoRequired, engine, null, null);
     }
 
     public JSONObject createJob(

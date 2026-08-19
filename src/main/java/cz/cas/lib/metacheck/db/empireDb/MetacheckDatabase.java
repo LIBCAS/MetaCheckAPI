@@ -19,7 +19,7 @@ public class MetacheckDatabase extends DBDatabase {
 
     private static final long serialVersionUID = 1L;
 
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     public final VersionTable tableVersion = new VersionTable(this);
     public final BatchTable tableBatch = new BatchTable(this);
@@ -52,6 +52,7 @@ public class MetacheckDatabase extends DBDatabase {
         public final DBTableColumn log;
         public final DBTableColumn path;
         public final DBTableColumn proarcBatchId;
+        public final DBTableColumn engine;
 
         public BatchTable(DBDatabase db) {
             super("METACHECK_BATCH", db);
@@ -62,6 +63,7 @@ public class MetacheckDatabase extends DBDatabase {
             log = addColumn("LOG", DataType.CLOB, 0, false);
             path = addColumn("PATH", DataType.TEXT, 2000, false);
             proarcBatchId = addColumn("PROARC_BATCH_ID", DataType.INTEGER, 0, false);
+            engine = addColumn("ENGINE", DataType.TEXT, 50, false);
             setPrimaryKey(id);
         }
     }
@@ -77,7 +79,7 @@ public class MetacheckDatabase extends DBDatabase {
                 return;
             }
             if (schemaVersion > 0) {
-                schemaVersion = MetacheckDatabaseV1.upgradeToVersion2(schemaVersion, this, conn, conf);
+                schemaVersion = MetacheckDatabaseV2.upgradeToVersion3(schemaVersion, this, conn, conf);
                 if (schemaVersion != VERSION) {
                     throw new SQLException("Failed to upgrade Metacheck schema to version " + VERSION + ".");
                 }

@@ -40,8 +40,8 @@ public final class Process implements Runnable {
         return new Process(batch, batchManager);
     }
 
-    public static Process prepare(String path, Integer proarcBatchId, BatchManager batchManager) {
-        Batch batch = batchManager.addNewBatch(path, proarcBatchId);
+    public static Process prepare(String path, Integer proarcBatchId, String engine, BatchManager batchManager) {
+        Batch batch = batchManager.addNewBatch(path, proarcBatchId, engine);
         return new Process(batch, batchManager);
     }
 

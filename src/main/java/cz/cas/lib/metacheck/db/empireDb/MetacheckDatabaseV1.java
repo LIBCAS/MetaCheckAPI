@@ -68,7 +68,6 @@ public class MetacheckDatabaseV1 extends DBDatabase {
 
     public static int upgradeToVersion2(
             int currentSchemaVersion,
-            MetacheckDatabase schema,
             Connection conn,
             EmpireConfiguration conf
             ) throws SQLException {
@@ -85,6 +84,7 @@ public class MetacheckDatabaseV1 extends DBDatabase {
             throw new SQLException("Cannot upgrade from Metacheck schema version " + currentSchemaVersion);
         }
 
+        MetacheckDatabaseV2 schema = new MetacheckDatabaseV2();
         try {
             schema.open(conf.getDriver(), conn);
             upgradeDdl(schema, conn);
@@ -96,7 +96,7 @@ public class MetacheckDatabaseV1 extends DBDatabase {
         }
     }
 
-    private static void upgradeDdl(MetacheckDatabase schema, Connection conn) throws SQLException {
+    private static void upgradeDdl(MetacheckDatabaseV2 schema, Connection conn) throws SQLException {
         try {
             conn.setAutoCommit(true);
 

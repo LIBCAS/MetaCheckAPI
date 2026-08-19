@@ -87,7 +87,7 @@ class ObjectResourceTest {
         Path batchFolder = tempDir.resolve("batch-1");
         Files.createDirectories(batchFolder);
         Files.writeString(batchFolder.resolve(MetakatJsonParser.RESULT_JSON), "{}");
-        Batch batch = batchManager.addNewBatch("batch-1", null);
+        Batch batch = batchManager.addNewBatch("batch-1", null, "monograph");
         batch.setState(Batch.State.GENERATED);
         batch = batchManager.updateBatch(batch);
 

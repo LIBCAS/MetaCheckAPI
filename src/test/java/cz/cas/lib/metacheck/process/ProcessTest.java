@@ -20,7 +20,7 @@ class ProcessTest {
     @Test
     void processUpdatesBatchState() {
         BatchManager batchManager = new BatchManager(initFactory());
-        Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
+        Batch batch = batchManager.addNewBatch("/data/batch-1", 42, "monograph");
 
         Batch result = new Process(batch, batchManager, processed -> assertEquals(batch.getId(), processed.getId())).start();
 
@@ -30,7 +30,7 @@ class ProcessTest {
     @Test
     void stoppedBatchIsNotProcessed() {
         BatchManager batchManager = new BatchManager(initFactory());
-        Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
+        Batch batch = batchManager.addNewBatch("/data/batch-1", 42, "monograph");
         batchManager.stopBatch(batch.getId());
 
         Batch result = new Process(batch, batchManager, processed -> {
@@ -43,7 +43,7 @@ class ProcessTest {
     @Test
     void stoppedBatchCanBeRestartedFromBeginning() {
         BatchManager batchManager = new BatchManager(initFactory());
-        Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
+        Batch batch = batchManager.addNewBatch("/data/batch-1", 42, "monograph");
         batchManager.stopBatch(batch.getId());
 
         Batch restarted = batchManager.restartBatch(batch.getId());
@@ -56,7 +56,7 @@ class ProcessTest {
     @Test
     void dispatcherRunsScheduledProcess() throws Exception {
         BatchManager batchManager = new BatchManager(initFactory());
-        Batch batch = batchManager.addNewBatch("/data/batch-1", 42);
+        Batch batch = batchManager.addNewBatch("/data/batch-1", 42, "monograph");
         ProcessDispatcher dispatcher = new ProcessDispatcher();
         dispatcher.init();
 

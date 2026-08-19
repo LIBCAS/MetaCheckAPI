@@ -48,7 +48,7 @@ class MetakatBatchProcessorTest {
         Files.writeString(batchFolder.resolve("page_001.xml"), "<alto/>");
         Files.writeString(batchFolder.resolve("page_001.txt"), "ocr");
 
-        Batch batch = batchManager.addNewBatch("batch", null);
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
         FakeMetakatOperator operator = new FakeMetakatOperator();
 
         new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
@@ -78,7 +78,7 @@ class MetakatBatchProcessorTest {
         Files.writeString(batchFolder.resolve("page_001.txt"), "ocr");
         Files.writeString(importFolder.resolve("packageInfo.json"), "{\"type\":\"monograph\"}");
 
-        Batch batch = batchManager.addNewBatch("batch", null);
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
         FakeMetakatOperator operator = new FakeMetakatOperator();
 
         new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
@@ -107,7 +107,7 @@ class MetakatBatchProcessorTest {
         Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
         Files.writeString(batchFolder.resolve("page_001.full.jpg"), "image");
 
-        Batch batch = batchManager.addNewBatch("batch", null);
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
         FakeMetakatOperator operator = new FakeMetakatOperator();
 
         new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
@@ -131,7 +131,7 @@ class MetakatBatchProcessorTest {
         Files.writeString(importFolder.resolve("page_001.full.jpg"), "image");
         Files.writeString(batchFolder.resolve("packageInfo.json"), "{\"from\":\"batch\"}");
 
-        Batch batch = batchManager.addNewBatch("batch", null);
+        Batch batch = batchManager.addNewBatch("batch",  null, "monograph");
         FakeMetakatOperator operator = new FakeMetakatOperator();
 
         new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> operator).process(batch);
@@ -151,7 +151,7 @@ class MetakatBatchProcessorTest {
         BatchManager batchManager = new BatchManager(initFactory());
         Path outsideFolder = Files.createDirectory(tempDir.resolve("outside"));
 
-        Batch batch = batchManager.addNewBatch(outsideFolder.toString(), null);
+        Batch batch = batchManager.addNewBatch(outsideFolder.toString(), null, "monograph");
 
         assertThrows(IOException.class,
                 () -> new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> new FakeMetakatOperator()).process(batch));
@@ -189,7 +189,7 @@ class MetakatBatchProcessorTest {
         }
 
         @Override
-        public JSONObject createJob(JSONArray images, boolean metaJsonRequired, boolean altoRequired) {
+        public JSONObject createJob(JSONArray images, boolean metaJsonRequired, String engine, boolean altoRequired) {
             this.metaJsonRequired = metaJsonRequired;
             return new JSONObject().put("id", "job-1");
         }

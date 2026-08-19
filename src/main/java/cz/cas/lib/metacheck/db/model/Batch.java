@@ -22,6 +22,7 @@ public class Batch {
     public Timestamp updateDate = null;
     public State state = null;
     public Integer proarcBatchId = null;
+    public String engine = null;
     public String path = null;
     public String log = null;
 
@@ -79,6 +80,14 @@ public class Batch {
 
     public void setLog(String log) {
         this.log = log;
+    }
+
+    public String getEngine() {
+        return engine;
+    }
+
+    public void setEngine(String engine) {
+        this.engine = engine;
     }
 
     public enum State {
