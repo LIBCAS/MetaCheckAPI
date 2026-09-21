@@ -1145,9 +1145,12 @@
             "description": "Model objektu z metakat.json."
           },
           "percentage": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double",
-            "description": "Nejnizsi confidence hodnota z povinnych poli objektu podle modelu; 0 pokud ji nelze urcit."
+            "description": "Nejnizsi confidence hodnota z povinnych poli objektu podle modelu. Null znamena neexistujici povinnou hodnotu, 1.5 generovanou hodnotu bez confidence a 2 rucne editovane hodnoty. Confidence z MetaKatu zustava v rozsahu 0 az 1 vcetne."
           },
           "elementsInfoResponse": {
             "type": "array",

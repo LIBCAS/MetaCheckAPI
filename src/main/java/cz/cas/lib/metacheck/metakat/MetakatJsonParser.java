@@ -45,6 +45,8 @@ public class MetakatJsonParser {
     private static final String DEF_PAGE_TYPE = "PageType";
     private static final String DEF_PAGE_SIDE_TYPE = "PageSideType";
     private static final String METAKAT_JSON_SCHEMA = "cz/cas/lib/metacheck/metakat/metakat_jsonschema.json";
+    private static final double GENERATED_PERCENTAGE = 1.5;
+    private static final double EDITED_PERCENTAGE = 2.0;
     private static final Map<String, Set<String>> METAKAT_ENUM_VALUES = loadMetakatEnumValues();
 
     private final MetacheckConfiguration appConfig;
@@ -415,7 +417,7 @@ public class MetakatJsonParser {
             return;
         }
 
-        double percentage = 0.0;
+        Double percentage = GENERATED_PERCENTAGE;
 
         percentage = switch (model) {
             case "article" -> countPercentage(element, appConfig.getElementsArticle());
@@ -425,7 +427,7 @@ public class MetakatJsonParser {
             case "supplement" -> countPercentage(element, appConfig.getElementsSupplement());
             case "title" -> countPercentage(element, appConfig.getElementsTitle());
             case "volume" -> countPercentage(element, appConfig.getElementsVolume());
-            default -> 0.0;
+            default -> GENERATED_PERCENTAGE;
         };
         result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, percentage, objectMetadata(model, element)));
     }
@@ -477,29 +479,42 @@ public class MetakatJsonParser {
         return stringValue(value);
     }
 
-    private double countPercentage(JSONObject element, List<String> keys) {
+    private Double countPercentage(JSONObject element, List<String> keys) {
         Double result = null;
         JSONObject editedByMetacheck = element.optJSONObject(FIELD_EDITED_BY_METACHECK);
         for (String key : keys) {
             if (hasEditedValue(editedByMetacheck, key)) {
-                result = result == null ? 1.0 : Math.min(result, 1.0);
+                result = result == null ? EDITED_PERCENTAGE : Math.min(result, EDITED_PERCENTAGE);
                 continue;
             }
 
             Object value = element.opt(key);
+            if (value == null || value == JSONObject.NULL) {
+                return null;
+            }
+
             if (!(value instanceof JSONArray array)) {
-                return 0.0;
+                if (stringValue(value).isBlank()) {
+                    return null;
+                }
+                result = result == null ? GENERATED_PERCENTAGE : Math.min(result, GENERATED_PERCENTAGE);
+                continue;
+            }
+            if (array.isEmpty() || array.isNull(0) || stringValue(array.get(0)).isBlank()) {
+                return null;
             }
             if (array.length() < 2 || array.isNull(1)) {
-                return 0.0;
+                result = result == null ? GENERATED_PERCENTAGE : Math.min(result, GENERATED_PERCENTAGE);
+                continue;
             }
             double percentage = array.optDouble(1, Double.NaN);
             if (Double.isNaN(percentage)) {
-                return 0.0;
+                result = result == null ? GENERATED_PERCENTAGE : Math.min(result, GENERATED_PERCENTAGE);
+                continue;
             }
             result = result == null ? percentage : Math.min(result, percentage);
         }
-        return result == null ? 0.0 : result;
+        return result == null ? GENERATED_PERCENTAGE : result;
     }
 
     private static boolean hasEditedValue(JSONObject editedByMetacheck, String key) {
@@ -532,7 +547,7 @@ public class MetakatJsonParser {
         if (uuid == null || model == null || model.isBlank()) {
             return;
         }
-        result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, 0.0));
+        result.putIfAbsent(uuid, new ObjectInfoResponse(uuid, model, GENERATED_PERCENTAGE));
     }
 
     private static String normalizeUuid(String value) {

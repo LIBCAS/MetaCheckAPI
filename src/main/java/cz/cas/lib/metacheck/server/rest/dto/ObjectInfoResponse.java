@@ -6,13 +6,13 @@ import java.util.List;
 public class ObjectInfoResponse {
     public String uuid;
     public String model;
-    public double percentage;
+    public Double percentage;
     public List<ObjectElementInfoResponse> elementsInfoResponse = new ArrayList<>();
 
     public ObjectInfoResponse() {
     }
 
-    public ObjectInfoResponse(String uuid, String model, double percentage) {
+    public ObjectInfoResponse(String uuid, String model, Double percentage) {
         this.uuid = uuid;
         this.model = model;
         this.percentage = percentage;
@@ -21,7 +21,7 @@ public class ObjectInfoResponse {
     public ObjectInfoResponse(
             String uuid,
             String model,
-            double percentage,
+            Double percentage,
             List<ObjectElementInfoResponse> elementsInfoResponse
     ) {
         this(uuid, model, percentage);

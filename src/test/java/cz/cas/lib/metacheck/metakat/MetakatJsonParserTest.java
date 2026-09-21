@@ -1,6 +1,7 @@
 package cz.cas.lib.metacheck.metakat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,7 +82,7 @@ class MetakatJsonParserTest {
     }
 
     @Test
-    void extractObjectsUsesZeroPercentageForPageWithMissingPageFieldValue() throws Exception {
+    void extractObjectsUsesNullPercentageForPageWithMissingPageFieldValue() throws Exception {
         JSONObject metakat = new JSONObject("""
                 {
                   "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
@@ -103,7 +104,62 @@ class MetakatJsonParserTest {
         List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
 
         assertEquals(1, objects.size());
-        assertEquals(0.0, objects.get(0).percentage);
+        assertNull(objects.get(0).percentage);
+    }
+
+    @Test
+    void extractObjectsDistinguishesGeneratedEditedAndCertainValues() throws Exception {
+        JSONObject metakat = new JSONObject("""
+                {
+                  "elements": [
+                    {
+                      "type": "page",
+                      "id": "11111111-1111-1111-1111-111111111111",
+                      "pageIndex": 1,
+                      "pageNumber": "1",
+                      "pageType": "NormalPage",
+                      "side": "single_page"
+                    },
+                    {
+                      "type": "page",
+                      "id": "22222222-2222-2222-2222-222222222222",
+                      "pageIndex": [1, 0.5],
+                      "pageNumber": ["1", 0.5],
+                      "pageType": ["NormalPage", 0.5],
+                      "side": ["single_page", 0.5],
+                      "editedByMetacheck": {
+                        "pageIndex": 2,
+                        "pageNumber": "2",
+                        "pageType": "TitlePage",
+                        "side": "left"
+                      }
+                    },
+                    {
+                      "type": "page",
+                      "id": "33333333-3333-3333-3333-333333333333",
+                      "pageIndex": [1, 1.0],
+                      "pageNumber": ["1", 1.0],
+                      "pageType": ["NormalPage", 1.0],
+                      "side": ["single_page", 1.0]
+                    },
+                    {
+                      "type": "page",
+                      "id": "44444444-4444-4444-4444-444444444444",
+                      "pageIndex": [1, 0.0],
+                      "pageNumber": ["1", 0.0],
+                      "pageType": ["NormalPage", 0.0],
+                      "side": ["single_page", 0.0]
+                    }
+                  ]
+                }
+                """);
+
+        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
+
+        assertEquals(1.5, objects.get(0).percentage);
+        assertEquals(2.0, objects.get(1).percentage);
+        assertEquals(1.0, objects.get(2).percentage);
+        assertEquals(0.0, objects.get(3).percentage);
     }
 
     @Test
