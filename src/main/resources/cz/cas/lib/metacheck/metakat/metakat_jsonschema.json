@@ -806,6 +806,10 @@
             },
             "side": {
               "$ref": "#/$defs/PageSideType"
+            },
+            "genre": {
+              "type": "string",
+              "enum": ["page", "reprePage"]
             }
           }
         }

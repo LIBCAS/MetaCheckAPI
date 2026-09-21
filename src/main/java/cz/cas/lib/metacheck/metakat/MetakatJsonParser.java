@@ -39,6 +39,8 @@ public class MetakatJsonParser {
     private static final String FIELD_PAGE_INDEX_END = "pageIndexEnd";
     private static final String FIELD_PAGE_TYPE = "pageType";
     private static final String FIELD_SIDE = "side";
+    private static final String FIELD_GENRE = "genre";
+    private static final Set<String> GENRE_VALUES = Set.of("page", "reprePage");
     private static final String DEF_PAGE_TYPE = "PageType";
     private static final String DEF_PAGE_SIDE_TYPE = "PageSideType";
     private static final String METAKAT_JSON_SCHEMA = "cz/cas/lib/metacheck/metakat/metakat_jsonschema.json";
@@ -54,6 +56,7 @@ public class MetakatJsonParser {
         Map<String, List<String>> values = new LinkedHashMap<>();
         values.put(FIELD_PAGE_TYPE, sortedValues(METAKAT_ENUM_VALUES.get(DEF_PAGE_TYPE)));
         values.put(FIELD_SIDE, sortedValues(METAKAT_ENUM_VALUES.get(DEF_PAGE_SIDE_TYPE)));
+        values.put(FIELD_GENRE, sortedValues(GENRE_VALUES));
         return values;
     }
 
@@ -171,12 +174,24 @@ public class MetakatJsonParser {
             case "article" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_ARTICLE_DEFAULT);
             case "chapter" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_CHAPTER_DEFAULT);
             case "issue" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_ISSUE_DEFAULT);
-            case "page" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_PAGE_DEFAULT);
+            case "page" -> withAdditionalField(
+                    appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_PAGE_DEFAULT),
+                    FIELD_GENRE
+            );
             case "supplement" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_SUPPLEMENT_DEFAULT);
             case "title" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_TITLE_DEFAULT);
             case "volume" -> appConfig.getValuesAsList(MetacheckConfiguration.PROPERTY_ELEMENTS_VOLUME_DEFAULT);
             default -> List.of();
         };
+    }
+
+    private static List<String> withAdditionalField(List<String> fields, String field) {
+        if (fields.contains(field)) {
+            return fields;
+        }
+        List<String> result = new ArrayList<>(fields);
+        result.add(field);
+        return result;
     }
 
     private static void addMetadataField(
@@ -252,6 +267,7 @@ public class MetakatJsonParser {
         Set<String> allowedValues = switch (field) {
             case FIELD_PAGE_TYPE -> METAKAT_ENUM_VALUES.get(DEF_PAGE_TYPE);
             case FIELD_SIDE -> METAKAT_ENUM_VALUES.get(DEF_PAGE_SIDE_TYPE);
+            case FIELD_GENRE -> GENRE_VALUES;
             default -> null;
         };
         if (allowedValues != null && !allowedValues.contains(value)) {

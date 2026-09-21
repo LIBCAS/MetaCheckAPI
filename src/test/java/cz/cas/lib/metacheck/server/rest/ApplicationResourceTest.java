@@ -97,6 +97,7 @@ class ApplicationResourceTest {
         assertTrue(response.values.get("batchState").contains("GENERATED"));
         assertTrue(response.values.get("pageType").contains("TitlePage"));
         assertTrue(response.values.get("side").contains("single_page"));
+        assertEquals(List.of("page", "reprePage"), response.values.get("genre"));
     }
 
     private MetacheckConfiguration createConfig() throws Exception {

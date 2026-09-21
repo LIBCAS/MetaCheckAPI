@@ -76,7 +76,8 @@ class MetakatJsonParserTest {
         assertObjectElement(objects.get(2), ElementInfoType.pageIndex, "1");
         assertObjectElement(objects.get(2), ElementInfoType.pageNumber, "2");
         assertObjectElement(objects.get(2), ElementInfoType.pageType, "NormalPage");
-        assertObjectElement(objects.get(2), ElementInfoType.side, "single_page");
+        assertObjectElement(objects.get(2), ElementInfoType.side, null);
+        assertObjectElement(objects.get(2), ElementInfoType.genre, null);
     }
 
     @Test
@@ -199,12 +200,13 @@ class MetakatJsonParserTest {
 
         assertEquals("33333333-3333-3333-3333-333333333333", metadata.uuid);
         assertEquals("page", metadata.model);
-        assertEquals(5, metadata.elementsInfoResponse.size());
+        assertEquals(6, metadata.elementsInfoResponse.size());
         assertElement(metadata, ElementInfoType.uuid, "33333333-3333-3333-3333-333333333333", null);
         assertElement(metadata, ElementInfoType.pageIndex, "1", null);
         assertElement(metadata, ElementInfoType.pageNumber, "1", "0.82");
         assertElement(metadata, ElementInfoType.pageType, "NormalPage", "0.76");
         assertElement(metadata, ElementInfoType.side, null, null);
+        assertElement(metadata, ElementInfoType.genre, null, null);
     }
 
     @Test
@@ -478,6 +480,71 @@ class MetakatJsonParserTest {
                         """
         ));
         assertTrue(ex.getMessage().contains("pageType"));
+    }
+
+    @Test
+    void replaceMetadataCreatesRepresentativePageOverrideMissingFromMetakat() throws Exception {
+        JSONObject metakat = new JSONObject("""
+                {
+                  "elements": [
+                    {
+                      "type": "page",
+                      "id": "33333333-3333-3333-3333-333333333333",
+                      "pageIndex": 1
+                    }
+                  ]
+                }
+                """);
+
+        MetadataResponse original = new MetakatJsonParser(config()).getMetadata(
+                metakat,
+                "33333333-3333-3333-3333-333333333333"
+        );
+        assertElement(original, ElementInfoType.genre, null, false, null, null);
+
+        new MetakatJsonParser(config()).replaceMetadata(
+                metakat,
+                "33333333-3333-3333-3333-333333333333",
+                """
+                        {
+                          "elementsInfoResponse": [
+                            {
+                              "field": "genre",
+                              "edited": true,
+                              "editedValue": "reprePage"
+                            }
+                          ]
+                        }
+                        """
+        );
+
+        JSONObject edited = metakat.getJSONArray("elements").getJSONObject(0)
+                .getJSONObject("editedByMetacheck");
+        assertEquals("reprePage", edited.getString("genre"));
+
+        MetadataResponse updated = new MetakatJsonParser(config()).getMetadata(
+                metakat,
+                "33333333-3333-3333-3333-333333333333"
+        );
+        assertElement(updated, ElementInfoType.genre, null, true, "reprePage", null);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                new MetakatJsonParser(config()).replaceMetadata(
+                        metakat,
+                        "33333333-3333-3333-3333-333333333333",
+                        """
+                                {
+                                  "elementsInfoResponse": [
+                                    {
+                                      "field": "genre",
+                                      "edited": true,
+                                      "editedValue": "cover"
+                                    }
+                                  ]
+                                }
+                                """
+                ));
+        assertTrue(ex.getMessage().contains("genre"));
     }
 
     private static void assertElement(

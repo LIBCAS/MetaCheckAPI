@@ -276,6 +276,7 @@ class OpenApiSpecificationTest {
         assertTrue(schemas.has("ElementInfo"));
         assertTrue(schemas.has("ElementInfoType"));
         assertTrue(schemas.getJSONObject("ElementInfoType").getJSONArray("enum").toString().contains("pageNumber"));
+        assertTrue(schemas.getJSONObject("ElementInfoType").getJSONArray("enum").toString().contains("genre"));
 
         JSONObject pid = loadSpec()
                 .getJSONObject("components")

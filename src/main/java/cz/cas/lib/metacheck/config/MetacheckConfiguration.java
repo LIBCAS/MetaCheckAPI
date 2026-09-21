@@ -60,7 +60,7 @@ public final class MetacheckConfiguration {
     public static final String PROPERTY_ELEMENTS_ARTICLE_DEFAULT = "pageIndexStart, pageIndexEnd, title, author, abstract, keywords";
     public static final String PROPERTY_ELEMENTS_CHAPTER_DEFAULT = "pageIndexStart, pageIndexEnd, title, subTitle, partNumber";
     public static final String PROPERTY_ELEMENTS_ISSUE_DEFAULT = "partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor";
-    public static final String PROPERTY_ELEMENTS_PAGE_DEFAULT = "pageIndex, pageNumber, pageType, side";
+    public static final String PROPERTY_ELEMENTS_PAGE_DEFAULT = "pageIndex, pageNumber, pageType, side, genre";
     public static final String PROPERTY_ELEMENTS_SUPPLEMENT_DEFAULT = "title, subTitle, partNumber, dateIssued, author, publisher, placeTerm";
     public static final String PROPERTY_ELEMENTS_TITLE_DEFAULT = "title, subTitle";
     public static final String PROPERTY_ELEMENTS_VOLUME_DEFAULT = "partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber";

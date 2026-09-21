@@ -1037,7 +1037,7 @@
                 "type": "string"
               }
             },
-            "description": "Map of reusable value lists, for example batchState, elementInfoType, pageType and side."
+            "description": "Map of reusable value lists, for example batchState, elementInfoType, pageType, side and genre."
           },
           "elementsByModel": {
             "type": "object",
@@ -1296,6 +1296,7 @@
           "edition",
           "editor",
           "endDate",
+          "genre",
           "illustrator",
           "keywords",
           "manufacturePlaceTerm",
