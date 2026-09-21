@@ -610,6 +610,53 @@
         }
       }
     },
+    "/object/metadata/bulk": {
+      "post": {
+        "tags": [
+          "Object"
+        ],
+        "summary": "Update metadata for multiple objects in batch metakat.json",
+        "description": "Validates all requested metadata overrides and writes them to metakat.json in one operation. Each selected object has its own explicit MetadataResponse payload. The batch must be in GENERATED or EDITING state.",
+        "operationId": "updateObjectMetadataBulk",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkMetadataUpdateForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated object metadata in request order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetadataResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/object/alto": {
       "get": {
         "tags": [
@@ -1212,6 +1259,51 @@
               "$ref": "#/components/schemas/MetadataResponse"
             },
             "description": "Serializovany MetadataResponse. Pro zapis se pouziva `elementsInfoResponse[].field`, `elementsInfoResponse[].edited` a `elementsInfoResponse[].editedValue`."
+          }
+        }
+      },
+      "BulkMetadataUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pid",
+          "metadata"
+        ],
+        "properties": {
+          "pid": {
+            "type": "string",
+            "format": "uuid",
+            "description": "PID of an object from metakat.json without the uuid: prefix."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/MetadataResponse"
+          }
+        }
+      },
+      "BulkMetadataUpdateForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "batchId",
+          "updates"
+        ],
+        "properties": {
+          "batchId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Batch ID. The batch must be in GENERATED or EDITING state."
+          },
+          "updates": {
+            "type": "string",
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/components/schemas/BulkMetadataUpdate"
+              }
+            },
+            "description": "Serialized non-empty array of per-object metadata updates. PIDs must be unique."
           }
         }
       },

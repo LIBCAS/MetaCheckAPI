@@ -31,8 +31,13 @@ import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.requireFormParam;
@@ -156,6 +161,99 @@ public class ObjectResource {
             batchManager.updateBatch(batch);
         }
         return metadata;
+    }
+
+    @POST
+    @Path(RestConfig.URL_PATH_METADATA + "/" + RestConfig.URL_PATH_BULK)
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<MetadataResponse> updateObjectMetadataBulk(
+            @FormParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
+            @FormParam(RestConfig.OBJECT_JSON_UPDATES_PARAM) String updatesJson
+    ) throws IOException {
+        requireFormParam(batchId, RestConfig.BATCH_ID_PARAM);
+        requireFormParam(updatesJson, RestConfig.OBJECT_JSON_UPDATES_PARAM);
+
+        List<MetadataUpdate> updates = parseMetadataUpdates(updatesJson);
+        BatchContext context = loadEditableBatch(batchId);
+        Batch batch = context.batch();
+        java.nio.file.Path metakatJson = requireMetakatJson(context.folder(), batchId);
+        JSONObject metakat = readJsonObject(metakatJson);
+
+        for (MetadataUpdate update : updates) {
+            boolean replaced;
+            try {
+                replaced = metakatJsonParser.replaceMetadata(metakat, update.pid(), update.metadata());
+            } catch (IllegalArgumentException ex) {
+                throw new WebApplicationException(ex.getMessage(), Response.Status.BAD_REQUEST);
+            }
+            if (!replaced) {
+                throw new WebApplicationException("Object not found for pid=" + update.pid(), Response.Status.NOT_FOUND);
+            }
+        }
+
+        Files.writeString(metakatJson, metakat.toString(2), StandardCharsets.UTF_8);
+        if (Batch.State.GENERATED.equals(batch.getState())) {
+            batch.setState(Batch.State.EDITING);
+            batchManager.updateBatch(batch);
+        }
+
+        List<MetadataResponse> result = new ArrayList<>(updates.size());
+        for (MetadataUpdate update : updates) {
+            MetadataResponse metadata = metakatJsonParser.getMetadata(metakat, update.pid());
+            if (metadata != null) {
+                result.add(metadata);
+            }
+        }
+        return result;
+    }
+
+    static List<MetadataUpdate> parseMetadataUpdates(String json) {
+        JSONArray input;
+        try {
+            input = new JSONArray(json);
+        } catch (JSONException ex) {
+            throw new WebApplicationException(
+                    "Parameter " + RestConfig.OBJECT_JSON_UPDATES_PARAM + " must be a valid JSON array.",
+                    Response.Status.BAD_REQUEST
+            );
+        }
+        if (input.isEmpty()) {
+            throw new WebApplicationException(
+                    "Parameter " + RestConfig.OBJECT_JSON_UPDATES_PARAM + " must not be empty.",
+                    Response.Status.BAD_REQUEST
+            );
+        }
+
+        List<MetadataUpdate> updates = new ArrayList<>(input.length());
+        Set<String> pids = new HashSet<>();
+        for (int i = 0; i < input.length(); i++) {
+            Object item = input.opt(i);
+            if (!(item instanceof JSONObject update)) {
+                throw invalidUpdate(i, "must be an object.");
+            }
+            Object pidValue = update.opt(RestConfig.OBJECT_PID_PARAM);
+            if (!(pidValue instanceof String pid) || pid.isBlank()) {
+                throw invalidUpdate(i, ".pid must be a non-empty string.");
+            }
+            if (!pids.add(pid)) {
+                throw invalidUpdate(i, ".pid must be unique.");
+            }
+            Object metadataValue = update.opt(RestConfig.OBJECT_JSON_METADATA_PARAM);
+            if (!(metadataValue instanceof JSONObject metadata)) {
+                throw invalidUpdate(i, ".metadata must be an object.");
+            }
+            String metadataJson = metadata.toString();
+            MetadataRequestValidator.validateMetadataJson(metadataJson);
+            updates.add(new MetadataUpdate(pid, metadataJson));
+        }
+        return updates;
+    }
+
+    private static WebApplicationException invalidUpdate(int index, String message) {
+        return new WebApplicationException(
+                RestConfig.OBJECT_JSON_UPDATES_PARAM + "[" + index + "]" + message,
+                Response.Status.BAD_REQUEST
+        );
     }
 
     @GET
@@ -337,5 +435,8 @@ public class ObjectResource {
     }
 
     private record BatchContext(Batch batch, java.nio.file.Path folder) {
+    }
+
+    record MetadataUpdate(String pid, String metadata) {
     }
 }

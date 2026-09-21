@@ -318,6 +318,27 @@ class OpenApiSpecificationTest {
     }
 
     @Test
+    void objectBulkMetadataPostDocumentsAtomicUpdates() throws Exception {
+        JSONObject post = loadSpec()
+                .getJSONObject("paths")
+                .getJSONObject("/object/metadata/bulk")
+                .getJSONObject("post");
+
+        assertEquals("updateObjectMetadataBulk", post.getString("operationId"));
+        assertEquals("#/components/schemas/BulkMetadataUpdateForm", post.getJSONObject("requestBody")
+                .getJSONObject("content")
+                .getJSONObject("application/x-www-form-urlencoded")
+                .getJSONObject("schema")
+                .getString("$ref"));
+        assertEquals("array", post.getJSONObject("responses")
+                .getJSONObject("200")
+                .getJSONObject("content")
+                .getJSONObject("application/json")
+                .getJSONObject("schema")
+                .getString("type"));
+    }
+
+    @Test
     void objectAltoDocumentsPidParameterAndXmlResponse() throws Exception {
         JSONObject get = loadSpec()
                 .getJSONObject("paths")

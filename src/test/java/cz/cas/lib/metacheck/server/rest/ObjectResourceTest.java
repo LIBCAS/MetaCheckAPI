@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 import org.h2.jdbcx.JdbcDataSource;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -110,6 +111,109 @@ class ObjectResourceTest {
                 """));
 
         assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+    }
+
+    @Test
+    void parseMetadataUpdatesAcceptsMultipleUniqueObjects() {
+        var updates = ObjectResource.parseMetadataUpdates("""
+                [
+                  {
+                    "pid": "11111111-1111-1111-1111-111111111111",
+                    "metadata": {
+                      "elementsInfoResponse": [
+                        {"field": "pageNumber", "edited": true, "editedValue": "1"}
+                      ]
+                    }
+                  },
+                  {
+                    "pid": "22222222-2222-2222-2222-222222222222",
+                    "metadata": {
+                      "elementsInfoResponse": [
+                        {"field": "pageNumber", "edited": true, "editedValue": "2"}
+                      ]
+                    }
+                  }
+                ]
+                """);
+
+        assertEquals(2, updates.size());
+        assertEquals("22222222-2222-2222-2222-222222222222", updates.get(1).pid());
+        assertTrue(updates.get(1).metadata().contains("\"editedValue\":\"2\""));
+    }
+
+    @Test
+    void parseMetadataUpdatesRejectsDuplicatePid() {
+        WebApplicationException ex = assertThrows(WebApplicationException.class, () ->
+                ObjectResource.parseMetadataUpdates("""
+                        [
+                          {"pid": "same", "metadata": {"elementsInfoResponse": []}},
+                          {"pid": "same", "metadata": {"elementsInfoResponse": []}}
+                        ]
+                        """));
+
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+        assertTrue(ex.getMessage().contains("unique"));
+    }
+
+    @Test
+    void parseMetadataUpdatesRejectsEmptyArray() {
+        WebApplicationException ex = assertThrows(
+                WebApplicationException.class,
+                () -> ObjectResource.parseMetadataUpdates("[]")
+        );
+
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+    }
+
+    @Test
+    void updateObjectMetadataBulkWritesAllPageOverridesAndChangesBatchState() throws Exception {
+        MetacheckConfigurationFactory.getInstance().setDefaultInstance(MetacheckConfigurationFactory.getInstance().create(Map.of(
+                MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()
+        )));
+        BatchManager.setInstance(initFactory());
+        BatchManager batchManager = BatchManager.getInstance();
+
+        Path batchFolder = tempDir.resolve("batch-bulk");
+        Files.createDirectories(batchFolder);
+        Files.writeString(batchFolder.resolve(MetakatJsonParser.RESULT_JSON), """
+                {
+                  "elements": [
+                    {"id": "11111111-1111-1111-1111-111111111111", "type": "page", "pageNumber": ["1", 0.8]},
+                    {"id": "22222222-2222-2222-2222-222222222222", "type": "page", "pageNumber": ["2", 0.8]}
+                  ]
+                }
+                """);
+        Batch batch = batchManager.addNewBatch("batch-bulk", null, "monograph");
+        batch.setState(Batch.State.GENERATED);
+        batch = batchManager.updateBatch(batch);
+
+        var response = new ObjectResource(null, null, null, null, null).updateObjectMetadataBulk(
+                batch.getId(),
+                """
+                        [
+                          {
+                            "pid": "11111111-1111-1111-1111-111111111111",
+                            "metadata": {"elementsInfoResponse": [
+                              {"field": "pageNumber", "edited": true, "editedValue": "10"}
+                            ]}
+                          },
+                          {
+                            "pid": "22222222-2222-2222-2222-222222222222",
+                            "metadata": {"elementsInfoResponse": [
+                              {"field": "pageNumber", "edited": true, "editedValue": "11"}
+                            ]}
+                          }
+                        ]
+                        """
+        );
+
+        assertEquals(2, response.size());
+        JSONObject saved = new JSONObject(Files.readString(batchFolder.resolve(MetakatJsonParser.RESULT_JSON)));
+        assertEquals("10", saved.getJSONArray("elements").getJSONObject(0)
+                .getJSONObject("editedByMetacheck").getString("pageNumber"));
+        assertEquals("11", saved.getJSONArray("elements").getJSONObject(1)
+                .getJSONObject("editedByMetacheck").getString("pageNumber"));
+        assertEquals(Batch.State.EDITING, batchManager.findBatch(batch.getId()).getState());
     }
 
     @Test

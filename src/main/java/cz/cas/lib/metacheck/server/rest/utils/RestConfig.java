@@ -15,6 +15,7 @@ public class RestConfig {
     public static final String URL_PATH_FOLDER = "folder";
     public static final String URL_PATH_ENGINES = "engines";
     public static final String URL_PATH_METADATA = "metadata";
+    public static final String URL_PATH_BULK = "bulk";
     public static final String URL_PATH_IMAGE = "image";
     public static final String URL_PATH_ALTO = "alto";
 
@@ -32,6 +33,7 @@ public class RestConfig {
     public static final String OBJECT_PID_PARAM = "pid";
     public static final String OBJECT_IMAGE_TYPE_PARAM = "typ";
     public static final String OBJECT_JSON_METADATA_PARAM = "metadata";
+    public static final String OBJECT_JSON_UPDATES_PARAM = "updates";
 
     public static final String PAGE_START_ROW = "_startRow";
     public static final String PAGE_SIZE = "_size";
