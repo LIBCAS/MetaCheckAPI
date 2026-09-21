@@ -10,6 +10,7 @@ import cz.cas.lib.metacheck.db.empireDb.EmpireConfiguration;
 import cz.cas.lib.metacheck.db.empireDb.EmpireDaoFactory;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
+import cz.cas.lib.metacheck.process.Process;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -25,6 +26,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class MetakatBatchProcessorTest {
 
@@ -157,6 +160,34 @@ class MetakatBatchProcessorTest {
                 () -> new MetakatBatchProcessor(config, batchManager, (baseUrl, apiKey) -> new FakeMetakatOperator()).process(batch));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"error", "cancelled", "failed"})
+    void terminalMetakatErrorStateMarksBatchAsFailed(String metakatState) throws Exception {
+        MetacheckConfiguration config = config("""
+                proarc.connected=false
+                metakat.baseUrl=http://metakat.example
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
+                """);
+        BatchManager batchManager = new BatchManager(initFactory());
+        Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
+        Files.writeString(batchFolder.resolve("page_001.full.jpg"), "image");
+
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
+        FakeMetakatOperator operator = new FakeMetakatOperator(metakatState);
+        MetakatBatchProcessor processor = new MetakatBatchProcessor(
+                config,
+                batchManager,
+                (baseUrl, apiKey) -> operator
+        );
+
+        Batch result = new Process(batch, batchManager, processor).start();
+
+        assertEquals(Batch.State.FAILED, result.getState());
+        assertEquals(Batch.State.FAILED, batchManager.findBatch(batch.getId()).getState());
+        assertTrue(result.getLog().contains("MetaKat job job-1 ended with state: " + metakatState));
+    }
+
     private MetacheckConfiguration config(String properties) throws Exception {
         Path configHome = Files.createDirectory(tempDir.resolve("config-" + UUID.randomUUID()));
         Files.writeString(configHome.resolve(MetacheckConfiguration.CONFIG_FILE_NAME), properties);
@@ -183,9 +214,15 @@ class MetakatBatchProcessorTest {
         private int uploadedProarcJson;
         private boolean metaJsonRequired;
         private String uploadedProarcJsonText;
+        private final String jobState;
 
         private FakeMetakatOperator() {
+            this(STATE_DONE);
+        }
+
+        private FakeMetakatOperator(String jobState) {
             super("http://metakat.example", "test-key");
+            this.jobState = jobState;
         }
 
         @Override
@@ -217,7 +254,7 @@ class MetakatBatchProcessorTest {
         public JSONObject getJob(String jobId) {
             return new JSONObject()
                     .put("id", jobId)
-                    .put("state", STATE_DONE)
+                    .put("state", jobState)
                     .put("progress", 1.0);
         }
 

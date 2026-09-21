@@ -39,12 +39,14 @@ class ObjectResourceTest {
                     {
                       "field": "pageNumber",
                       "originalValue": "1",
-                      "editedValue": "",
+                      "edited": true,
+                      "editedValue": "2",
                       "percentage": "0.82"
                     },
                     {
                       "field": "pageType",
                       "originalValue": "NormalPage",
+                      "edited": true,
                       "editedValue": null,
                       "percentage": "0.76"
                     },
@@ -68,6 +70,40 @@ class ObjectResourceTest {
                     {
                       "field": "unknown",
                       "editedValue": "value"
+                    }
+                  ]
+                }
+                """));
+
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+    }
+
+    @Test
+    void validateMetadataJsonRejectsNonBooleanEditedFlag() {
+        WebApplicationException ex = assertThrows(WebApplicationException.class, () -> ObjectResource.validateMetadataJson("""
+                {
+                  "elementsInfoResponse": [
+                    {
+                      "field": "pageNumber",
+                      "edited": "true",
+                      "editedValue": null
+                    }
+                  ]
+                }
+                """));
+
+        assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), ex.getResponse().getStatus());
+    }
+
+    @Test
+    void validateMetadataJsonRejectsEmptyEditedValue() {
+        WebApplicationException ex = assertThrows(WebApplicationException.class, () -> ObjectResource.validateMetadataJson("""
+                {
+                  "elementsInfoResponse": [
+                    {
+                      "field": "pageNumber",
+                      "edited": true,
+                      "editedValue": ""
                     }
                   ]
                 }

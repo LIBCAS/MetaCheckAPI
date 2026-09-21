@@ -1,7 +1,6 @@
 package cz.cas.lib.metacheck.metakat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,7 +48,8 @@ class MetakatJsonParserTest {
                       "pageType": ["NormalPage", 0.76],
                       "side": ["single_page", 0.88],
                       "editedByMetacheck": {
-                        "pageNumber": "2"
+                        "pageNumber": "2",
+                        "side": null
                       }
                     },
                     {
@@ -311,9 +311,9 @@ class MetakatJsonParserTest {
                 "33333333-3333-3333-3333-333333333333"
         );
 
-        assertElement(metadata, ElementInfoType.pageNumber, "1", "2", "0.82");
-        assertElement(metadata, ElementInfoType.side, "single_page", null, "0.88");
-        assertElement(metadata, ElementInfoType.pageType, "NormalPage", null, "0.76");
+        assertElement(metadata, ElementInfoType.pageNumber, "1", true, "2", "0.82");
+        assertElement(metadata, ElementInfoType.side, "single_page", true, null, "0.88");
+        assertElement(metadata, ElementInfoType.pageType, "NormalPage", false, null, "0.76");
     }
 
     @Test
@@ -380,7 +380,7 @@ class MetakatJsonParserTest {
     }
 
     @Test
-    void replaceMetadataSkipsNullEditedValuesButWritesEmptyValues() throws Exception {
+    void replaceMetadataDistinguishesNullValueAndPreservesExistingEdits() throws Exception {
         JSONObject metakat = new JSONObject("""
                 {
                   "elements": [
@@ -390,7 +390,11 @@ class MetakatJsonParserTest {
                       "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
                       "batch_index": 0,
                       "pageIndex": 1,
-                      "pageNumber": ["1", 0.82, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"]
+                      "pageNumber": ["1", 0.82, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+                      "pageType": ["NormalPage", 0.76],
+                      "editedByMetacheck": {
+                        "pageType": "TitlePage"
+                      }
                     }
                   ]
                 }
@@ -407,12 +411,20 @@ class MetakatJsonParserTest {
                             {
                               "field": "pageIndex",
                               "originalValue": "1",
+                              "edited": true,
                               "editedValue": null
                             },
                             {
                               "field": "pageNumber",
                               "originalValue": "1",
-                              "editedValue": ""
+                              "edited": true,
+                              "editedValue": "2"
+                            },
+                            {
+                              "field": "pageType",
+                              "originalValue": "NormalPage",
+                              "edited": false,
+                              "editedValue": null
                             }
                           ]
                         }
@@ -420,9 +432,46 @@ class MetakatJsonParserTest {
         );
 
         JSONObject editedByMetacheck = metakat.getJSONArray("elements").getJSONObject(0).getJSONObject("editedByMetacheck");
-        assertFalse(editedByMetacheck.has("pageIndex"));
+        assertTrue(editedByMetacheck.has("pageIndex"));
+        assertTrue(editedByMetacheck.isNull("pageIndex"));
         assertTrue(editedByMetacheck.has("pageNumber"));
-        assertEquals("", editedByMetacheck.getString("pageNumber"));
+        assertEquals("2", editedByMetacheck.getString("pageNumber"));
+        assertEquals("TitlePage", editedByMetacheck.getString("pageType"));
+    }
+
+    @Test
+    void replaceMetadataRejectsEmptyEditedValue() throws Exception {
+        JSONObject metakat = new JSONObject("""
+                {
+                  "elements": [
+                    {
+                      "type": "page",
+                      "id": "33333333-3333-3333-3333-333333333333",
+                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                      "batch_index": 0,
+                      "pageNumber": ["1", 0.82]
+                    }
+                  ]
+                }
+                """);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> new MetakatJsonParser(config()).replaceMetadata(
+                metakat,
+                "33333333-3333-3333-3333-333333333333",
+                """
+                        {
+                          "elementsInfoResponse": [
+                            {
+                              "field": "pageNumber",
+                              "edited": true,
+                              "editedValue": ""
+                            }
+                          ]
+                        }
+                        """
+        ));
+
+        assertTrue(ex.getMessage().contains("non-empty"));
     }
 
     @Test
@@ -553,19 +602,21 @@ class MetakatJsonParserTest {
             String originalValue,
             String percentage
     ) {
-        assertElement(metadata, field, originalValue, null, percentage);
+        assertElement(metadata, field, originalValue, false, null, percentage);
     }
 
     private static void assertElement(
             MetadataResponse metadata,
             ElementInfoType field,
             String originalValue,
+            boolean edited,
             String editedValue,
             String percentage
     ) {
         boolean found = metadata.elementsInfoResponse.stream().anyMatch(element ->
                 element.field == field
                         && java.util.Objects.equals(originalValue, element.originalValue)
+                        && edited == element.edited
                         && java.util.Objects.equals(editedValue, element.editedValue)
                         && java.util.Objects.equals(percentage, element.percentage));
         assertEquals(true, found, "Missing metadata field: " + field);

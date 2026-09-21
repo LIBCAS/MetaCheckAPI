@@ -572,7 +572,7 @@
           "Object"
         ],
         "summary": "Update object metadata in batch metakat.json",
-        "description": "Zapise upravene hodnoty z `metadata.elementsInfoResponse[].editedValue` do elementu s danym pid v metakat.json. Hodnoty se ukladaji do objektu `editedByMetacheck` podle schematu metakat_jsonschema.json. Batch musi byt ve stavu GENERATED nebo EDITING.",
+        "description": "Zapise uzivatelske override z `metadata.elementsInfoResponse` do elementu s danym pid v metakat.json. `edited=true` zapisuje `editedValue`, ktere musi byt null nebo retezec s delkou alespon 1. `edited=false` existujici override nemeni; jednou zapsany override se nevraci ke generovane hodnote. Hodnoty se ukladaji do objektu `editedByMetacheck`. Batch musi byt ve stavu GENERATED nebo EDITING.",
         "operationId": "updateObjectMetadata",
         "requestBody": {
           "required": true,
@@ -1208,7 +1208,7 @@
             "contentSchema": {
               "$ref": "#/components/schemas/MetadataResponse"
             },
-            "description": "Serializovany MetadataResponse. Pro zapis se pouziva pouze `elementsInfoResponse[].field` a `elementsInfoResponse[].editedValue`."
+            "description": "Serializovany MetadataResponse. Pro zapis se pouziva `elementsInfoResponse[].field`, `elementsInfoResponse[].edited` a `elementsInfoResponse[].editedValue`."
           }
         }
       },
@@ -1252,12 +1252,17 @@
             ],
             "description": "Hodnota pole z metakat.json."
           },
+          "edited": {
+            "type": "boolean",
+            "description": "True, pokud uzivatel nastavil override. False pri zapisu existujici override nemeni."
+          },
           "editedValue": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Upravena hodnota, pokud bude pozdeji editovana."
+            "description": "Upravena hodnota. Pri edited=true musi byt null nebo retezec s delkou alespon 1.",
+            "minLength": 1
           },
           "percentage": {
             "type": [

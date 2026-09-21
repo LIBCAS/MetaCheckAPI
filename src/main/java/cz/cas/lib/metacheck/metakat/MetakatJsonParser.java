@@ -25,6 +25,7 @@ public class MetakatJsonParser {
     public static final String EDITED_RESULT_JSON = "metakat_edited.json";
     public static final String FIELD_ELEMENTS_INFO_RESPONSE = "elementsInfoResponse";
     public static final String FIELD_METADATA_FIELD = "field";
+    public static final String FIELD_METADATA_EDITED = "edited";
     public static final String FIELD_METADATA_EDITED_VALUE = "editedValue";
     private static final String FIELD_ELEMENTS = "elements";
     private static final String FIELD_ELEMENT_ID = "id";
@@ -120,33 +121,60 @@ public class MetakatJsonParser {
             element.put(FIELD_EDITED_BY_METACHECK, editedByMetacheck);
         }
 
-        Map<String, List<Object>> editedValues = new LinkedHashMap<>();
+        Map<String, List<MetadataEdit>> edits = new LinkedHashMap<>();
         for (int i = 0; i < elementsInfoResponse.length(); i++) {
             Object item = elementsInfoResponse.get(i);
-            if (item instanceof JSONObject elementInfo && elementInfo.has(FIELD_METADATA_EDITED_VALUE)) {
+            if (item instanceof JSONObject elementInfo) {
                 String field = responseFieldToJsonField(elementInfo.optString(FIELD_METADATA_FIELD, null));
-                Object editedValue = elementInfo.opt(FIELD_METADATA_EDITED_VALUE);
-                if (field != null && editedValue != null && editedValue != JSONObject.NULL) {
-                    editedValues.computeIfAbsent(field, ignored -> new ArrayList<>())
-                            .add(editedValue);
+                if (field != null) {
+                    boolean edited = isEditedRequest(elementInfo);
+                    boolean hasEditedValue = elementInfo.has(FIELD_METADATA_EDITED_VALUE);
+                    Object editedValue = hasEditedValue
+                            ? elementInfo.get(FIELD_METADATA_EDITED_VALUE)
+                            : JSONObject.NULL;
+                    validateEditedRequestValue(edited, hasEditedValue, editedValue);
+                    Object originalValue = elementInfo.has("originalValue")
+                            ? elementInfo.get("originalValue")
+                            : JSONObject.NULL;
+                    edits.computeIfAbsent(field, ignored -> new ArrayList<>())
+                            .add(new MetadataEdit(edited, editedValue, originalValue));
                 }
             }
         }
 
-        for (Map.Entry<String, List<Object>> entry : editedValues.entrySet()) {
+        for (Map.Entry<String, List<MetadataEdit>> entry : edits.entrySet()) {
             String field = entry.getKey();
-            List<Object> values = entry.getValue();
-            if (values.size() == 1 && !containsMetadataValues(element.optJSONArray(field))) {
-                editedByMetacheck.put(field, editedValueForJson(field, values.get(0)));
+            List<MetadataEdit> fieldEdits = entry.getValue();
+            if (fieldEdits.stream().noneMatch(MetadataEdit::edited)) {
+                continue;
+            } else if (fieldEdits.size() == 1 && !containsMetadataValues(element.optJSONArray(field))) {
+                editedByMetacheck.put(field, editedValueForJson(field, fieldEdits.get(0).value()));
             } else {
                 JSONArray array = new JSONArray();
-                for (Object value : values) {
+                for (MetadataEdit edit : fieldEdits) {
+                    Object value = edit.edited() ? edit.value() : edit.originalValue();
                     array.put(editedValueForJson(field, value));
                 }
                 editedByMetacheck.put(field, array);
             }
         }
         return true;
+    }
+
+    private static boolean isEditedRequest(JSONObject elementInfo) {
+        if (elementInfo.has(FIELD_METADATA_EDITED)) {
+            return elementInfo.optBoolean(FIELD_METADATA_EDITED, false);
+        }
+        return elementInfo.has(FIELD_METADATA_EDITED_VALUE) && !elementInfo.isNull(FIELD_METADATA_EDITED_VALUE);
+    }
+
+    private static void validateEditedRequestValue(boolean edited, boolean hasValue, Object value) {
+        if (edited && !hasValue) {
+            throw new IllegalArgumentException("Edited value is required when edited is true.");
+        }
+        if (edited && "".equals(value)) {
+            throw new IllegalArgumentException("Edited value must be null or a non-empty string.");
+        }
     }
 
     private JSONObject findElement(JSONObject metakat, String uuid) {
@@ -200,24 +228,26 @@ public class MetakatJsonParser {
             Object value,
             JSONObject editedByMetacheck
     ) {
-        Object editedValue = editedByMetacheck == null ? null : editedByMetacheck.opt(field);
+        boolean fieldEdited = hasEditedValue(editedByMetacheck, field);
+        Object editedValue = fieldEdited ? editedByMetacheck.get(field) : null;
         if (value instanceof JSONArray array && containsMetadataValues(array)) {
             for (int i = 0; i < array.length(); i++) {
                 Object item = array.get(i);
                 if (item instanceof JSONArray itemArray) {
                     Object itemEditedValue = editedValueAt(editedValue, i);
-                    metadata.add(createElementInfo(field, itemArray, itemEditedValue));
+                    boolean itemEdited = fieldEdited && editedValueExistsAt(editedValue, i);
+                    metadata.add(createElementInfo(field, itemArray, itemEditedValue, itemEdited));
                 }
             }
             return;
         }
 
         if (value instanceof JSONArray array) {
-            metadata.add(createElementInfo(field, array, editedValue));
+            metadata.add(createElementInfo(field, array, editedValue, fieldEdited));
             return;
         }
 
-        metadata.add(createElementInfo(field, value, editedValue));
+        metadata.add(createElementInfo(field, value, editedValue, fieldEdited));
     }
 
     private static boolean containsMetadataValues(JSONArray array) {
@@ -234,10 +264,13 @@ public class MetakatJsonParser {
 
     private static Object editedValueAt(Object editedValue, int index) {
         if (editedValue instanceof JSONArray array && index < array.length()) {
-            Object value = array.get(index);
-            return value == JSONObject.NULL ? null : value;
+            return array.get(index);
         }
         return editedValue;
+    }
+
+    private static boolean editedValueExistsAt(Object editedValue, int index) {
+        return !(editedValue instanceof JSONArray array) || index < array.length();
     }
 
     private static Object editedValueForJson(String field, Object value) {
@@ -261,9 +294,6 @@ public class MetakatJsonParser {
     }
 
     private static void validateEditedEnumValue(String field, String value) {
-        if (value.isEmpty()) {
-            return;
-        }
         Set<String> allowedValues = switch (field) {
             case FIELD_PAGE_TYPE -> METAKAT_ENUM_VALUES.get(DEF_PAGE_TYPE);
             case FIELD_SIDE -> METAKAT_ENUM_VALUES.get(DEF_PAGE_SIDE_TYPE);
@@ -307,7 +337,7 @@ public class MetakatJsonParser {
         return values.stream().sorted().toList();
     }
 
-    private static ElementInfoResponse createElementInfo(String field, JSONArray value, Object editedValue) {
+    private static ElementInfoResponse createElementInfo(String field, JSONArray value, Object editedValue, boolean edited) {
         ElementInfoResponse response = createElementInfo(field);
         if (value.length() > 0 && !value.isNull(0)) {
             response.originalValue = String.valueOf(value.get(0));
@@ -315,15 +345,17 @@ public class MetakatJsonParser {
         if (value.length() > 1 && !value.isNull(1)) {
             response.percentage = String.valueOf(value.get(1));
         }
+        response.edited = edited;
         response.editedValue = stringValue(editedValue);
         return response;
     }
 
-    private static ElementInfoResponse createElementInfo(String field, Object value, Object editedValue) {
+    private static ElementInfoResponse createElementInfo(String field, Object value, Object editedValue, boolean edited) {
         ElementInfoResponse response = createElementInfo(field);
         if (value != null && value != JSONObject.NULL) {
             response.originalValue = String.valueOf(value);
         }
+        response.edited = edited;
         response.editedValue = stringValue(editedValue);
         return response;
     }
@@ -414,25 +446,24 @@ public class MetakatJsonParser {
             Object value,
             JSONObject editedByMetacheck
     ) {
-        Object editedValue = editedByMetacheck == null ? null : editedByMetacheck.opt(field);
+        boolean fieldEdited = hasEditedValue(editedByMetacheck, field);
+        Object editedValue = fieldEdited ? editedByMetacheck.get(field) : null;
         if (value instanceof JSONArray array && containsMetadataValues(array)) {
             for (int i = 0; i < array.length(); i++) {
                 Object item = array.get(i);
                 if (item instanceof JSONArray itemArray) {
-                    metadata.add(createObjectElementInfo(field, itemArray, editedValueAt(editedValue, i)));
+                    boolean itemEdited = fieldEdited && editedValueExistsAt(editedValue, i);
+                    metadata.add(createObjectElementInfo(field, itemArray, editedValueAt(editedValue, i), itemEdited));
                 }
             }
             return;
         }
 
-        metadata.add(createObjectElementInfo(field, value, editedValue));
+        metadata.add(createObjectElementInfo(field, value, editedValue, fieldEdited));
     }
 
-    private static ObjectElementInfoResponse createObjectElementInfo(String field, Object value, Object editedValue) {
-        String responseValue = stringValue(editedValue);
-        if (responseValue == null) {
-            responseValue = originalValue(value);
-        }
+    private static ObjectElementInfoResponse createObjectElementInfo(String field, Object value, Object editedValue, boolean edited) {
+        String responseValue = edited ? stringValue(editedValue) : originalValue(value);
         return new ObjectElementInfoResponse(responseField(field), responseValue);
     }
 
@@ -472,7 +503,10 @@ public class MetakatJsonParser {
     }
 
     private static boolean hasEditedValue(JSONObject editedByMetacheck, String key) {
-        return editedByMetacheck != null && editedByMetacheck.has(key) && !editedByMetacheck.isNull(key);
+        return editedByMetacheck != null && editedByMetacheck.has(key);
+    }
+
+    private record MetadataEdit(boolean edited, Object value, Object originalValue) {
     }
 
     private static void collectObjects(Object value, Map<String, ObjectInfoResponse> result) {

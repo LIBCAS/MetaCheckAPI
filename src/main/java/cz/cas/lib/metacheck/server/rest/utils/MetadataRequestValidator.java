@@ -9,6 +9,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.FIELD_ELEMENTS_INFO_RESPONSE;
+import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.FIELD_METADATA_EDITED;
 import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.FIELD_METADATA_EDITED_VALUE;
 import static cz.cas.lib.metacheck.metakat.MetakatJsonParser.FIELD_METADATA_FIELD;
 
@@ -41,7 +42,9 @@ public final class MetadataRequestValidator {
                 throw new WebApplicationException("Invalid " + FIELD_ELEMENTS_INFO_RESPONSE + "[" + i + "]." + FIELD_METADATA_FIELD + ": " + field, Response.Status.BAD_REQUEST);
             }
 
+            requireOptionalBoolean(elementInfo, FIELD_METADATA_EDITED, FIELD_ELEMENTS_INFO_RESPONSE + "[" + i + "]." + FIELD_METADATA_EDITED);
             requireOptionalString(elementInfo, FIELD_METADATA_EDITED_VALUE, FIELD_ELEMENTS_INFO_RESPONSE + "[" + i + "]." + FIELD_METADATA_EDITED_VALUE);
+            requireNonEmptyEditedValue(elementInfo, FIELD_ELEMENTS_INFO_RESPONSE + "[" + i + "]." + FIELD_METADATA_EDITED_VALUE);
         }
     }
 
@@ -56,6 +59,25 @@ public final class MetadataRequestValidator {
         Object value = object.opt(key);
         if (value != null && value != JSONObject.NULL && !(value instanceof String)) {
             throw new WebApplicationException(path + " must be a string or null.", Response.Status.BAD_REQUEST);
+        }
+    }
+
+    private static void requireOptionalBoolean(JSONObject object, String key, String path) {
+        Object value = object.opt(key);
+        if (value != null && value != JSONObject.NULL && !(value instanceof Boolean)) {
+            throw new WebApplicationException(path + " must be a boolean.", Response.Status.BAD_REQUEST);
+        }
+    }
+
+    private static void requireNonEmptyEditedValue(JSONObject object, String path) {
+        boolean edited = object.has(FIELD_METADATA_EDITED)
+                ? object.optBoolean(FIELD_METADATA_EDITED, false)
+                : object.has(FIELD_METADATA_EDITED_VALUE) && !object.isNull(FIELD_METADATA_EDITED_VALUE);
+        if (edited && !object.has(FIELD_METADATA_EDITED_VALUE)) {
+            throw new WebApplicationException(path + " is required when edited is true.", Response.Status.BAD_REQUEST);
+        }
+        if (edited && "".equals(object.opt(FIELD_METADATA_EDITED_VALUE))) {
+            throw new WebApplicationException(path + " must be null or a non-empty string.", Response.Status.BAD_REQUEST);
         }
     }
 }
