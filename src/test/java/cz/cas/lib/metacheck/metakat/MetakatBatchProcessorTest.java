@@ -58,6 +58,7 @@ class MetakatBatchProcessorTest {
 
         assertEquals(1, operator.uploadedImages);
         assertEquals(1, operator.uploadedAlto);
+        assertTrue(operator.altoRequired);
         assertTrue(Files.exists(batchFolder.resolve("metakat.json")));
         assertEquals("{\"ok\":true}", Files.readString(batchFolder.resolve("metakat.json")));
         assertTrue(batch.getLog().contains("Found 1 image(s), 1 ALTO file(s)."));
@@ -109,6 +110,7 @@ class MetakatBatchProcessorTest {
         BatchManager batchManager = new BatchManager(initFactory());
         Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
         Files.writeString(batchFolder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(batchFolder.resolve("page_001.xml"), "<alto/>");
 
         Batch batch = batchManager.addNewBatch("batch", null, "monograph");
         FakeMetakatOperator operator = new FakeMetakatOperator();
@@ -132,6 +134,7 @@ class MetakatBatchProcessorTest {
         Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
         Path importFolder = Files.createDirectory(batchFolder.resolve("import"));
         Files.writeString(importFolder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(batchFolder.resolve("page_001.xml"), "<alto/>");
         Files.writeString(batchFolder.resolve("packageInfo.json"), "{\"from\":\"batch\"}");
 
         Batch batch = batchManager.addNewBatch("batch",  null, "monograph");
@@ -161,7 +164,7 @@ class MetakatBatchProcessorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"error", "cancelled", "failed"})
+    @ValueSource(strings = {"cancelled", "failed"})
     void terminalMetakatErrorStateMarksBatchAsFailed(String metakatState) throws Exception {
         MetacheckConfiguration config = config("""
                 proarc.connected=false
@@ -172,6 +175,7 @@ class MetakatBatchProcessorTest {
         BatchManager batchManager = new BatchManager(initFactory());
         Path batchFolder = Files.createDirectory(config.getConfigHome().resolve("batch"));
         Files.writeString(batchFolder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(batchFolder.resolve("page_001.xml"), "<alto/>");
 
         Batch batch = batchManager.addNewBatch("batch", null, "monograph");
         FakeMetakatOperator operator = new FakeMetakatOperator(metakatState);
@@ -186,6 +190,73 @@ class MetakatBatchProcessorTest {
         assertEquals(Batch.State.FAILED, result.getState());
         assertEquals(Batch.State.FAILED, batchManager.findBatch(batch.getId()).getState());
         assertTrue(result.getLog().contains("MetaKat job job-1 ended with state: " + metakatState));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rejectsMissingAltoBeforeCreatingJob(boolean partialAlto) throws Exception {
+        MetacheckConfiguration config = config("proarc.connected=false");
+        BatchManager batchManager = new BatchManager(initFactory());
+        Path folder = Files.createDirectory(config.getConfigHome().resolve("batch"));
+        Files.writeString(folder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(folder.resolve("page_002.full.jpg"), "image");
+        if (partialAlto) {
+            Files.writeString(folder.resolve("page_001.xml"), "<alto/>");
+        }
+        // An unrelated XML must not count as ALTO for either image.
+        Files.writeString(folder.resolve("unrelated.xml"), "<alto/>");
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
+        FakeMetakatOperator operator = new FakeMetakatOperator();
+
+        IOException error = assertThrows(IOException.class,
+                () -> new MetakatBatchProcessor(config, batchManager, (url, key) -> operator).process(batch));
+
+        assertTrue(error.getMessage().contains(partialAlto ? "page_002.full.jpg" : "page_001.full.jpg"));
+        assertEquals(0, operator.createdJobs);
+        assertEquals(0, operator.uploadedImages);
+        operator.close();
+    }
+
+    @Test
+    void waitsForRetryAfterError() throws Exception {
+        MetacheckConfiguration config = config("""
+                proarc.connected=false
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
+                metakat.pollTimeoutMs=10000
+                """);
+        BatchManager batchManager = new BatchManager(initFactory());
+        Path folder = Files.createDirectory(config.getConfigHome().resolve("batch"));
+        Files.writeString(folder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(folder.resolve("page_001.xml"), "<alto/>");
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
+        FakeMetakatOperator operator = new FakeMetakatOperator("error", "queued", "processing", "done");
+
+        new MetakatBatchProcessor(config, batchManager, (url, key) -> operator).process(batch);
+
+        assertEquals(4, operator.polls);
+        assertTrue(Files.exists(folder.resolve("metakat.json")));
+    }
+
+    @Test
+    void timesOutIfErrorIsNeverRetried() throws Exception {
+        MetacheckConfiguration config = config("""
+                proarc.connected=false
+                metakat.apiKey=test-key
+                metakat.pollIntervalMs=1
+                metakat.pollTimeoutMs=1
+                """);
+        BatchManager batchManager = new BatchManager(initFactory());
+        Path folder = Files.createDirectory(config.getConfigHome().resolve("batch"));
+        Files.writeString(folder.resolve("page_001.full.jpg"), "image");
+        Files.writeString(folder.resolve("page_001.xml"), "<alto/>");
+        Batch batch = batchManager.addNewBatch("batch", null, "monograph");
+        FakeMetakatOperator operator = new FakeMetakatOperator("error");
+
+        IOException error = assertThrows(IOException.class,
+                () -> new MetakatBatchProcessor(config, batchManager, (url, key) -> operator).process(batch));
+
+        assertTrue(error.getMessage().contains("Timed out waiting for MetaKat job job-1"));
     }
 
     private MetacheckConfiguration config(String properties) throws Exception {
@@ -209,25 +280,30 @@ class MetakatBatchProcessorTest {
     }
 
     private static final class FakeMetakatOperator extends MetakatOperator {
+        private int createdJobs;
+        private int polls;
         private int uploadedImages;
         private int uploadedAlto;
         private int uploadedProarcJson;
         private boolean metaJsonRequired;
+        private boolean altoRequired;
         private String uploadedProarcJsonText;
-        private final String jobState;
+        private final String[] jobStates;
 
         private FakeMetakatOperator() {
             this(STATE_DONE);
         }
 
-        private FakeMetakatOperator(String jobState) {
+        private FakeMetakatOperator(String... jobStates) {
             super("http://metakat.example", "test-key");
-            this.jobState = jobState;
+            this.jobStates = jobStates;
         }
 
         @Override
         public JSONObject createJob(JSONArray images, boolean metaJsonRequired, String engine, boolean altoRequired) {
+            createdJobs++;
             this.metaJsonRequired = metaJsonRequired;
+            this.altoRequired = altoRequired;
             return new JSONObject().put("id", "job-1");
         }
 
@@ -254,7 +330,7 @@ class MetakatBatchProcessorTest {
         public JSONObject getJob(String jobId) {
             return new JSONObject()
                     .put("id", jobId)
-                    .put("state", jobState)
+                    .put("state", jobStates[Math.min(polls++, jobStates.length - 1)])
                     .put("progress", 1.0);
         }
 

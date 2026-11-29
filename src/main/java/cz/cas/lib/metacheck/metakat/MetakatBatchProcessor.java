@@ -73,6 +73,9 @@ public class MetakatBatchProcessor implements BatchProcessor {
         if (images.isEmpty()) {
             throw new IOException("No image files with extension " + imageExtension + " found in " + imageFolder);
         }
+        for (Path image : images) {
+            requireAlto(image, batchFolder, imageExtension, altoExtension);
+        }
 
         update(batch, "Found " + images.size() + " image(s), " + altoFiles.size()
                 + " ALTO file(s).");
@@ -81,7 +84,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
 
         try (MetakatOperator metakat = operatorFactory.apply(config.getMetakatBaseUrl(), config.getMetakatApiKey())) {
             JSONArray jobImages = toJobImages(images);
-            JSONObject job = metakat.createJob(jobImages, packageInfo.isPresent(), batch.getEngine(), !altoFiles.isEmpty());
+            JSONObject job = metakat.createJob(jobImages, packageInfo.isPresent(), batch.getEngine(), true);
             String jobId = job.getString("id");
 
             update(batch, "MetaKat job created: " + jobId);
@@ -140,10 +143,8 @@ public class MetakatBatchProcessor implements BatchProcessor {
             String imageName = image.getFileName().toString();
             metakat.uploadImage(jobId, imageName, image);
 
-            Optional<Path> alto = siblingWithExtension(image, altoFolder, imageExtension, altoExtension);
-            if (alto.isPresent()) {
-                metakat.uploadAltoXml(jobId, imageName, alto.get());
-            }
+            Path alto = requireAlto(image, altoFolder, imageExtension, altoExtension);
+            metakat.uploadAltoXml(jobId, imageName, alto);
 
             LOG.info("Uploaded {}/{} image(s) to MetaKat job {}", i + 1, images.size(), jobId);
         }
@@ -164,7 +165,8 @@ public class MetakatBatchProcessor implements BatchProcessor {
             if (MetakatOperator.STATE_DONE.equals(state)) {
                 return;
             }
-            if ("error".equals(state) || "cancelled".equals(state) || "failed".equals(state)) {
+            // An error can be retried by MetaKat; only failed and cancelled are terminal failures.
+            if ("cancelled".equals(state) || "failed".equals(state)) {
                 throw new IOException("MetaKat job " + jobId + " ended with state: " + state);
             }
             if (System.currentTimeMillis() >= deadline) {
@@ -234,6 +236,11 @@ public class MetakatBatchProcessor implements BatchProcessor {
                 : filename;
         Path sibling = targetFolder.resolve(basename + targetExtension);
         return Files.isRegularFile(sibling) ? Optional.of(sibling) : Optional.empty();
+    }
+
+    private Path requireAlto(Path image, Path altoFolder, String imageExtension, String altoExtension) throws IOException {
+        return siblingWithExtension(image, altoFolder, imageExtension, altoExtension)
+                .orElseThrow(() -> new IOException("Missing ALTO file for image " + image.getFileName() + " in " + altoFolder));
     }
 
     private boolean hasExtension(Path path, String extension) {
