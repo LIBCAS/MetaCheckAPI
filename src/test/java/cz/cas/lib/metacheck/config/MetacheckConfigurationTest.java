@@ -17,6 +17,20 @@ class MetacheckConfigurationTest {
     private Path tempDir;
 
     @Test
+    void keycloakRoleDefaultsToProarcAndCanBeOverridden() throws Exception {
+        var factory = MetacheckConfigurationFactory.getInstance();
+        var env = Map.of(MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString());
+        assertEquals("proarc", factory.create(env).getKeycloakRequiredRole());
+        Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
+                "keycloak.requiredRole=metacheck\n");
+        assertEquals("metacheck", factory.create(env).getKeycloakRequiredRole());
+        Files.writeString(tempDir.resolve(MetacheckConfiguration.CONFIG_FILE_NAME),
+                "keycloak.requiredRole=  \n");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> factory.create(env).getKeycloakRequiredRole());
+    }
+
+    @Test
     void copiesTemplateToConfigurationHome() throws Exception {
         MetacheckConfiguration config = new MetacheckConfiguration(Map.of(
                 MetacheckConfiguration.PROPERTY_APP_HOME, tempDir.toString()

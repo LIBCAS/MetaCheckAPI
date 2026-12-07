@@ -27,6 +27,7 @@
         <empire-db.version>2.5.1</empire-db.version>
         <log4j.version>2.24.3</log4j.version>
         <httpclient.version>4.5.14</httpclient.version>
+        <nimbus-jose-jwt.version>10.9</nimbus-jose-jwt.version>
         <json.version>20250107</json.version>
         <maven-war-plugin.version>3.4.0</maven-war-plugin.version>
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
@@ -34,6 +35,11 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+            <version>${nimbus-jose-jwt.version}</version>
+        </dependency>
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>

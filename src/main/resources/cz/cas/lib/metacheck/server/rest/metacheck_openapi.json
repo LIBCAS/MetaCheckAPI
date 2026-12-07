@@ -11,6 +11,7 @@
       "description": "Základní cesta REST API relativně k tomuto dokumentu OpenAPI."
     }
   ],
+  "security": [{"bearerAuth": []}],
   "paths": {
     "/batch/{batchId}/structure": {
       "parameters": [{"name":"batchId","in":"path","required":true,"schema":{"type":"integer"}}],
@@ -39,6 +40,8 @@
     },
     "/application": {
       "get": {
+        "security": [],
+        "description": "Veřejné informace o aplikaci dostupné bez přihlášení.",
         "tags": [
           "Aplikace"
         ],
@@ -790,6 +793,7 @@
     }
   },
   "components": {
+    "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT", "description": "Keycloak access token; required realm role is configured by keycloak.requiredRole (default proarc)."}},
     "parameters": {
       "BatchId": {
         "name": "batchId",

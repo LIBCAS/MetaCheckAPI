@@ -87,7 +87,8 @@ class ObjectResourceTest {
         assertAnnotatedNote("left", response.mods);
         var summary = resource.listObjects(batch.getId()).stream()
                 .filter(object -> "first".equals(object.uuid)).findFirst().orElseThrow();
-        assertEquals(Map.of("annotate", 1), summary.provenanceCounts);
+        // The note supplies side; pageIndex, pageNumber and pageType are still missing.
+        assertEquals(Map.of("annotate", 1, "unknown", 3), summary.provenanceCounts);
         org.junit.jupiter.api.Assertions.assertNull(summary.percentage);
         assertEquals(response.mods, resource.getObjectMetadata(batch.getId(), "first").mods);
         JSONObject saved = new JSONObject(Files.readString(batchFile()));

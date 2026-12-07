@@ -48,6 +48,16 @@ class OpenApiSpecificationTest {
     }
 
     @Test
+    void onlyApplicationInfoOverridesRequiredAuthentication() throws Exception {
+        JSONObject spec = loadSpec();
+        assertFalse(spec.getJSONArray("security").isEmpty());
+        JSONObject paths = spec.getJSONObject("paths");
+        assertTrue(paths.getJSONObject("/application").getJSONObject("get").getJSONArray("security").isEmpty());
+        assertFalse(paths.getJSONObject("/application/clientConfig").getJSONObject("get").has("security"));
+        assertFalse(paths.getJSONObject("/application/valuemap").getJSONObject("get").has("security"));
+    }
+
+    @Test
     void batchPostIsFormEncodedAndReturnsAcceptedBatch() throws Exception {
         JSONObject post = loadSpec()
                 .getJSONObject("paths")

@@ -10,6 +10,28 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ModsObjectMetadataTest {
 
     @Test
+    void configuredPageFieldsIgnoreUnconfiguredProvenanceAndRequireValues() {
+        String xml = mods("0.9").replace("<mods:extension", """
+                <mods:note ID="side">left</mods:note>
+                <mods:extension""").replace("<p:assertion selectedEvent=", """
+                <p:assertion target="#side" property="note" selectedEvent="side-event">
+                  <p:event id="side-event" action="extract"><p:confidence>0.95</p:confidence></p:event>
+                </p:assertion>
+                <p:assertion selectedEvent=""");
+        assertEquals(0.95, ModsObjectMetadata.extract(xml, "page", java.util.List.of("side")).percentage());
+        assertEquals(java.util.Map.of("extract", 1),
+                ModsObjectMetadata.extract(xml, "page", java.util.List.of("side")).provenanceCounts());
+        assertNull(ModsObjectMetadata.extract(xml, "page", java.util.List.of("pageNumber")).percentage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"article", "chapter", "issue", "supplement", "title", "volume"})
+    void otherModelsKeepConfidenceIndependentOfConfiguredPageFields(String model) {
+        assertEquals(0.9, ModsObjectMetadata.extract(mods("0.9"), model,
+                java.util.List.of("pageNumber")).percentage());
+    }
+
+    @Test
     void confidenceUsesMinimumOfSelectedEventsForAnyModel() {
         String xml = """
                 <mods xmlns="http://www.loc.gov/mods/v3" xmlns:p="https://github.com/DCGM/MetaKat/ns/provenance/1.0">

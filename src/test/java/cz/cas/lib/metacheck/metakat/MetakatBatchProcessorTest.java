@@ -94,10 +94,17 @@ class MetakatBatchProcessorTest {
         }
         var cover = objects.stream().filter(object ->
                 "01751c86-e62c-4f87-b4fe-1ccfa7bc4536".equals(object.uuid)).findFirst().orElseThrow();
-        assertEquals(0.998, cover.percentage);
+        // Both samples lack configured page fields (including side), so their summaries are incomplete.
+        assertNull(cover.percentage);
         var page = objects.stream().filter(object ->
                 "58ffe866-d3c3-49bf-85a4-9cd786ea6759".equals(object.uuid)).findFirst().orElseThrow();
-        assertEquals(0.49937868118286133, page.percentage);
+        assertNull(page.percentage);
+        assertEquals(0.998, ModsObjectMetadata.extract(
+                new MetakatJsonParser(config).getMetadata(result, cover.uuid).mods, "page",
+                java.util.List.of("pageType")).percentage());
+        assertEquals(0.49937868118286133, ModsObjectMetadata.extract(
+                new MetakatJsonParser(config).getMetadata(result, page.uuid).mods, "page",
+                java.util.List.of("pageNumber")).percentage());
         assertTrue(cover.elementsInfoResponse.stream().anyMatch(field ->
                 field.field == ElementInfoType.pageType
                         && "frontCover".equals(field.value)));

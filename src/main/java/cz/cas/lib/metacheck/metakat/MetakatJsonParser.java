@@ -218,7 +218,8 @@ public class MetakatJsonParser {
             return;
         }
 
-        ModsObjectMetadata.Summary summary = ModsObjectMetadata.extract(element.optString("mods", null), model);
+        List<String> fields = "page".equals(model) ? appConfig.getElementsPage() : null;
+        ModsObjectMetadata.Summary summary = ModsObjectMetadata.extract(element.optString("mods", null), model, fields);
         ObjectInfoResponse response = new ObjectInfoResponse(uuid, model, summary.percentage(), summary.metadata());
         response.provenanceCounts = summary.provenanceCounts();
         result.putIfAbsent(uuid, response);

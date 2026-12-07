@@ -40,6 +40,7 @@
     <p id="status">...</p>
     <p id="version"></p>
     <p id="databaseSchemaVersion"></p>
+    <p><a href="swagger/" style="color: inherit">Swagger API</a></p>
 </main>
 
 <script>
@@ -56,8 +57,17 @@
     }
 
     fetch(`${applicationBasePath()}/rest/v1/application`)
-        .then(response => response.json())
+        .then(response => {
+            if (response.status === 401) {
+                document.getElementById('appName').innerText = 'Metacheck API';
+                document.getElementById('status').innerText = 'API vyžaduje Keycloak bearer token. Pro volání použijte Swagger API.';
+                return null;
+            }
+            if (!response.ok) throw new Error('Application information unavailable');
+            return response.json();
+        })
         .then(data => {
+            if (!data) return;
             document.getElementById('appName').innerText = data.applicationName;
             document.getElementById('status').innerText = "Stav: " + data.status;
             document.getElementById('version').innerText = "Verze aplikace: " + (data.version || "neuvedena");

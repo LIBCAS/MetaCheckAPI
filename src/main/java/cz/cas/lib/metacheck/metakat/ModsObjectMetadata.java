@@ -34,6 +34,10 @@ final class ModsObjectMetadata {
     }
 
     static Summary extract(String xml, String model) {
+        return extract(xml, model, null);
+    }
+
+    static Summary extract(String xml, String model, List<String> configuredFields) {
         try {
             Document document = null;
             if (xml != null && !xml.isBlank()) {
@@ -61,7 +65,9 @@ final class ModsObjectMetadata {
                         ROOT + "/*[local-name()='titleInfo']/*[local-name()='title']");
             }
             Map<String, Integer> counts = new LinkedHashMap<>();
-            return new Summary(metadata, confidence(document, xpath, counts), counts);
+            Double percentage = configuredFields == null || !"page".equals(model) ? confidence(document, xpath, counts)
+                    : ConfiguredModsConfidence.calculate(document, xpath, configuredFields, counts);
+            return new Summary(metadata, percentage, counts);
         } catch (ParserConfigurationException | SAXException | IOException | XPathExpressionException ex) {
             throw new IllegalArgumentException("Cannot read object metadata from MODS", ex);
         }
@@ -107,7 +113,7 @@ final class ModsObjectMetadata {
 
     // An explicit selection always wins, even when it is invalid. For legacy assertions
     // without a selection, prefer manual values, then automatic values, then imports.
-    private static Element selectedEvent(Element assertion) {
+    static Element selectedEvent(Element assertion) {
         String selected = assertion.getAttribute("selectedEvent");
         Element fallback = null;
         int bestRank = Integer.MAX_VALUE;

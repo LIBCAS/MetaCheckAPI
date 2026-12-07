@@ -22,12 +22,24 @@ file.thumbnailExtension=.thumb.jpg
 file.altoExtension=.xml
 file.ocrExtension=.txt
 
-metacheck.elements.article=pageIndexStart, pageIndexEnd, title, author, abstract, keywords
-metacheck.elements.chapter=pageIndexStart, pageIndexEnd, title, subTitle, partNumber
-metacheck.elements.issue=partNumber, dateIssued, title, subTitle, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, redaktor
+# Fields used for page confidence and provenance evaluation (page model only).
 metacheck.elements.page=pageIndex, pageNumber, pageType, side
-metacheck.elements.supplement=title, subTitle, partNumber, dateIssued, author, publisher, placeTerm
-metacheck.elements.title=title, subTitle
-metacheck.elements.volume=partNumber, partName, dateIssued, startDate, endDate, title, subTitle, edition, placeTerm, publisher, manufacturePublisher, manufacturePlaceTerm, author, illustrator, translator, editor, seriesName, seriesNumber
 
 metacheck.client.configPath=./metacheckClient.json
+
+# Keycloak: same server, realm and public client as ProArc.
+# Login/refresh/shared SSO logout are performed by the client directly in Keycloak
+# using Authorization Code + PKCE. The API accepts access tokens only.
+# GET/HEAD /rest/v1/application is public (basic application information).
+keycloak.issuer=https://eduid.inovatika.dev/realms/proarc
+keycloak.clientId=proarcClient
+keycloak.trustedIssuers=https://eduid.inovatika.dev/realms/proarc
+# Audience defaults to keycloak.clientId (same audience mapper as ProArc).
+#keycloak.audience=proarcClient
+keycloak.httpTimeoutMillis=5000
+keycloak.requiredRole=proarc
+# Optional additional trusted realm profiles, as in ProArc:
+#keycloak.issuerProfiles=other
+#keycloak.issuerProfiles.other.issuer=https://sso.example.org/realms/library
+#keycloak.issuerProfiles.other.clientId=other-client
+#keycloak.issuerProfiles.other.audience=other-client
