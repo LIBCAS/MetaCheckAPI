@@ -12,6 +12,8 @@ public class BatchResponse {
     public String engine;
     public String path;
     public String log;
+    public String metakatJobId;
+    public Batch.ProcessingStep processingStep;
 
     public BatchResponse() {
     }
@@ -26,6 +28,8 @@ public class BatchResponse {
         response.path = batch.getPath();
         response.log = batch.getLog();
         response.engine = batch.getEngine();
+        response.metakatJobId = batch.getMetakatJobId();
+        response.processingStep = batch.getProcessingStep();
         return response;
     }
 }

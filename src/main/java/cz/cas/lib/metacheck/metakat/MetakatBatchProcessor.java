@@ -7,9 +7,11 @@ import cz.cas.lib.metacheck.process.BatchStoppedException;
 import cz.cas.lib.metacheck.process.BatchProcessor;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +22,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipFile;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.json.JSONArray;
@@ -61,56 +64,111 @@ public class MetakatBatchProcessor implements BatchProcessor {
             throw new IOException("Batch folder does not exist: " + batchFolder);
         }
 
-        Path imageFolder = resolveImageFolderPath(config, batchFolder);
-
+        Path workFolder = batchFolder.resolve(".metacheck-" + batch.getId());
+        Path resultZip = workFolder.resolve(MetakatJsonParser.RESULT_ZIP);
+        if (batch.getProcessingStep() == Batch.ProcessingStep.COMPLETED) {
+            return;
+        }
+        if (batch.getProcessingStep() == Batch.ProcessingStep.IMPORTING && !Files.isRegularFile(resultZip)) {
+            batchManager.checkpoint(batch, Batch.ProcessingStep.DOWNLOADING, batch.getMetakatJobId());
+        }
+        stopIfRequested(batch);
+        if (batch.getProcessingStep() == Batch.ProcessingStep.IMPORTING) {
+            importResult(batch, workFolder, batchFolder);
+            return;
+        }
+        boolean uploadRequired = batch.getMetakatJobId() == null || batch.getMetakatJobId().isBlank()
+                || batch.getProcessingStep() == null || batch.getProcessingStep() == Batch.ProcessingStep.PREPARING
+                || batch.getProcessingStep() == Batch.ProcessingStep.UPLOADING;
+        List<Path> images = List.of();
+        Optional<Path> packageInfo = Optional.empty();
         String imageExtension = config.getFileImageExtension();
         String altoExtension = config.getFileAltoExtension();
-
-        List<Path> images = listFilesByExtension(imageFolder, imageExtension);
-        List<Path> altoFiles = listFilesByExtension(batchFolder, altoExtension);
-        Optional<Path> packageInfo = findPackageInfo(batchFolder, imageFolder);
-
-        if (images.isEmpty()) {
-            throw new IOException("No image files with extension " + imageExtension + " found in " + imageFolder);
+        if (uploadRequired) {
+            Path imageFolder = resolveImageFolderPath(config, batchFolder);
+            batchManager.checkpoint(batch, Batch.ProcessingStep.PREPARING, null);
+            images = listFilesByExtension(imageFolder, imageExtension);
+            packageInfo = findPackageInfo(batchFolder, imageFolder);
+            if (images.isEmpty()) {
+                throw new IOException("No image files with extension " + imageExtension + " found in " + imageFolder);
+            }
+            for (Path image : images) {
+                requireAlto(image, batchFolder, imageExtension, altoExtension);
+            }
+            update(batch, "Found " + images.size() + " image(s), "
+                    + listFilesByExtension(batchFolder, altoExtension).size() + " ALTO file(s).");
         }
-        for (Path image : images) {
-            requireAlto(image, batchFolder, imageExtension, altoExtension);
-        }
-
-        update(batch, "Found " + images.size() + " image(s), " + altoFiles.size()
-                + " ALTO file(s).");
-        packageInfo.ifPresent(path -> update(batch, "Found " + PACKAGE_INFO_JSON + ": " + path));
-        stopIfRequested(batch);
-
         try (MetakatOperator metakat = operatorFactory.apply(config.getMetakatBaseUrl(), config.getMetakatApiKey())) {
-            JSONArray jobImages = toJobImages(images);
-            JSONObject job = metakat.createJob(jobImages, packageInfo.isPresent(), batch.getEngine(), true);
-            String jobId = job.getString("id");
-
-            update(batch, "MetaKat job created: " + jobId);
-            if (packageInfo.isPresent()) {
-                update(batch, "Uploading " + PACKAGE_INFO_JSON + " to MetaKat job " + jobId);
-                metakat.uploadProarcJson(jobId, packageInfo.get());
-                update(batch, "Uploaded " + PACKAGE_INFO_JSON + " to MetaKat job " + jobId);
+            if (uploadRequired) {
+                batchManager.checkpoint(batch, Batch.ProcessingStep.UPLOADING, null);
+                JSONObject job = metakat.createJob(toJobImages(images), packageInfo.isPresent(), batch.getEngine(), true);
+                String jobId = job.getString("id");
+                batchManager.checkpoint(batch, Batch.ProcessingStep.UPLOADING, jobId);
+                update(batch, "MetaKat job created: " + jobId);
+                if (packageInfo.isPresent()) {
+                    update(batch, "Uploading " + PACKAGE_INFO_JSON + " to MetaKat job " + jobId);
+                    metakat.uploadProarcJson(jobId, packageInfo.get());
+                    update(batch, "Uploaded " + PACKAGE_INFO_JSON + " to MetaKat job " + jobId);
+                }
+                update(batch, "Uploading images to MetaKat job " + jobId);
+                uploadFiles(batch, metakat, jobId, images, batchFolder, imageExtension, altoExtension);
+                stopIfRequested(batch);
+                batchManager.checkpoint(batch, Batch.ProcessingStep.WAITING, jobId);
+                update(batch, "Uploaded " + images.size() + " image(s) to MetaKat job " + jobId);
             }
-
-            update(batch, "Uploading images to MetaKat job " + jobId);
-            uploadFiles(batch, metakat, jobId, images, batchFolder, imageExtension, altoExtension);
-            stopIfRequested(batch);
-            update(batch, "Uploaded " + images.size() + " image(s) to MetaKat job " + jobId);
-
-            update(batch, "Waiting for MetaKat job " + jobId + " to finish");
-            waitUntilDone(batch, metakat, jobId);
-            stopIfRequested(batch);
-            Path resultZip = imageFolder.resolve(MetakatJsonParser.RESULT_ZIP);
-            update(batch, "Downloading MetaKat result for job " + jobId);
-            try (InputStream result = metakat.downloadResultIfDone(jobId)) {
-                Files.copy(result, resultZip, StandardCopyOption.REPLACE_EXISTING);
+            String jobId = batch.getMetakatJobId();
+            if (batch.getProcessingStep() == Batch.ProcessingStep.WAITING) {
+                update(batch, "Waiting for MetaKat job " + jobId + " to finish");
+                waitUntilDone(batch, metakat, jobId);
+                batchManager.checkpoint(batch, Batch.ProcessingStep.DOWNLOADING, jobId);
             }
+            if (batch.getProcessingStep() == Batch.ProcessingStep.DOWNLOADING) {
+                stopIfRequested(batch);
+                update(batch, "Downloading MetaKat result for job " + jobId);
+                Files.createDirectories(workFolder);
+                Path partial = workFolder.resolve(MetakatJsonParser.RESULT_ZIP + ".part");
+                try (InputStream result = metakat.downloadResultIfDone(jobId)) {
+                    if (result == null) {
+                        throw new IOException("MetaKat result is not available for job " + jobId);
+                    }
+                    Files.copy(result, partial, StandardCopyOption.REPLACE_EXISTING);
+                }
+                // Verify the complete download before making it reusable after a restart.
+                try (ZipFile zip = new ZipFile(partial.toFile())) {
+                    if (zip.stream().noneMatch(entry -> !entry.isDirectory()
+                            && (entry.getName().equals(RESULT_JSON) || entry.getName().endsWith("/" + RESULT_JSON)))) {
+                        throw new IOException("MetaKat result ZIP does not contain " + RESULT_JSON);
+                    }
+                }
+                try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(partial))) {
+                    while (zip.getNextEntry() != null) {
+                        stopIfRequested(batch);
+                        zip.transferTo(java.io.OutputStream.nullOutputStream());
+                        zip.closeEntry();
+                    }
+                }
+                moveResult(partial, resultZip);
+                batchManager.checkpoint(batch, Batch.ProcessingStep.IMPORTING, jobId);
+            }
+            importResult(batch, workFolder, batchFolder);
+        }
+    }
 
-            unzip(resultZip, imageFolder);
-            copyResultJson(imageFolder, batchFolder);
-            update(batch, "MetaKat result downloaded and copied to " + batchFolder.resolve(RESULT_JSON));
+    private void importResult(Batch batch, Path workFolder, Path batchFolder) throws IOException {
+        stopIfRequested(batch);
+        Path extracted = workFolder.resolve("extracted");
+        Files.createDirectories(extracted);
+        unzip(workFolder.resolve(MetakatJsonParser.RESULT_ZIP), extracted);
+        copyResultJson(extracted, batchFolder);
+        batchManager.checkpoint(batch, Batch.ProcessingStep.COMPLETED, batch.getMetakatJobId());
+        update(batch, "MetaKat result downloaded and copied to " + batchFolder.resolve(RESULT_JSON));
+    }
+
+    private static void moveResult(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -167,6 +225,7 @@ public class MetakatBatchProcessor implements BatchProcessor {
             }
             // An error can be retried by MetaKat; only failed and cancelled are terminal failures.
             if ("cancelled".equals(state) || "failed".equals(state)) {
+                batchManager.checkpoint(batch, Batch.ProcessingStep.UPLOADING, jobId);
                 throw new IOException("MetaKat job " + jobId + " ended with state: " + state);
             }
             if (System.currentTimeMillis() >= deadline) {
@@ -207,7 +266,39 @@ public class MetakatBatchProcessor implements BatchProcessor {
                         .orElseThrow(() -> new IOException("Result JSON not found in " + importFolder));
             }
         }
-        Files.copy(result, batchFolder.resolve(RESULT_JSON), StandardCopyOption.REPLACE_EXISTING);
+        Path modsFolder = result.getParent().resolve("mods");
+        if (!Files.isDirectory(modsFolder)) {
+            Path pending = batchFolder.resolve(RESULT_JSON + ".part");
+            Files.copy(result, pending, StandardCopyOption.REPLACE_EXISTING);
+            new JSONObject(Files.readString(pending, StandardCharsets.UTF_8));
+            moveResult(pending, batchFolder.resolve(RESULT_JSON));
+            return;
+        }
+
+        JSONObject metakat = new JSONObject(Files.readString(result, StandardCharsets.UTF_8));
+        JSONArray elements = metakat.optJSONArray("elements");
+        if (elements != null) {
+            for (int i = 0; i < elements.length(); i++) {
+                JSONObject element = elements.optJSONObject(i);
+                if (element == null) {
+                    continue;
+                }
+                String id = element.optString("id", "");
+                if (id.isBlank()) {
+                    continue;
+                }
+                Path modsFile = modsFolder.resolve(id + ".xml").normalize();
+                if (!modsFolder.equals(modsFile.getParent())) {
+                    throw new IOException("Invalid element id for MODS file: " + id);
+                }
+                if (Files.isRegularFile(modsFile)) {
+                    element.put("mods", Files.readString(modsFile, StandardCharsets.UTF_8));
+                }
+            }
+        }
+        Path pending = batchFolder.resolve(RESULT_JSON + ".part");
+        Files.writeString(pending, metakat.toString(2), StandardCharsets.UTF_8);
+        moveResult(pending, batchFolder.resolve(RESULT_JSON));
     }
 
     private JSONArray toJobImages(List<Path> images) {

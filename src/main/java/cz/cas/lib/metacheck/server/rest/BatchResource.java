@@ -7,6 +7,8 @@ import cz.cas.lib.metacheck.db.filter.BatchFilter;
 import cz.cas.lib.metacheck.db.manager.BatchManager;
 import cz.cas.lib.metacheck.db.model.Batch;
 import cz.cas.lib.metacheck.metakat.MetakatOperator;
+import cz.cas.lib.metacheck.metakat.MetakatJsonParser;
+import cz.cas.lib.metacheck.metakat.MetakatStructure;
 import cz.cas.lib.metacheck.process.Process;
 import cz.cas.lib.metacheck.process.ProcessDispatcher;
 import cz.cas.lib.metacheck.server.rest.dto.BatchListResponse;
@@ -21,6 +23,7 @@ import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -37,6 +40,8 @@ import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Collection;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,6 +50,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONException;
 
 import static cz.cas.lib.metacheck.utils.Utils.parseTimestamp;
 import static cz.cas.lib.metacheck.server.rest.utils.RestUtils.requireNonBlankFormParam;
@@ -205,6 +212,73 @@ public class BatchResource {
 
     protected MetakatOperator createMetakatOperator() {
         return new MetakatOperator(config.getMetakatBaseUrl(), config.getMetakatApiKey());
+    }
+
+    @GET
+    @Path("{batchId}/structure")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Map<String, Object> getStructure(@PathParam("batchId") Integer batchId) throws IOException {
+        Batch batch = batchManager.findBatch(batchId);
+        return MetakatStructure.read(cz.cas.lib.metacheck.server.rest.utils.RestUtils.readJsonObject(
+                structureFile(batch, false)));
+    }
+
+    @PUT
+    @Path("{batchId}/structure")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Map<String, Object> updateStructure(@PathParam("batchId") Integer batchId, String json) throws IOException {
+        synchronized (batchManager) {
+            Batch batch = batchManager.findBatch(batchId);
+            java.nio.file.Path file = structureFile(batch, true);
+            JSONObject metakat = cz.cas.lib.metacheck.server.rest.utils.RestUtils.readJsonObject(file);
+            try {
+                if (json == null || json.isBlank()) {
+                    throw new IllegalArgumentException("Structure JSON is required.");
+                }
+                MetakatStructure.replace(metakat, new JSONObject(json));
+            } catch (java.util.ConcurrentModificationException ex) {
+                throw new WebApplicationException(ex.getMessage(), Response.Status.CONFLICT);
+            } catch (JSONException | IllegalArgumentException ex) {
+                throw new WebApplicationException(ex.getMessage(), Response.Status.BAD_REQUEST);
+            }
+            java.nio.file.Path pending = Files.createTempFile(file.getParent(), ".structure-", ".json");
+            try {
+                Files.writeString(pending, metakat.toString(2), StandardCharsets.UTF_8);
+                try {
+                    Files.move(pending, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                    Files.move(pending, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(pending);
+            }
+            if (batch.getState() == Batch.State.GENERATED) {
+                batch.setState(Batch.State.EDITING);
+                batchManager.updateBatch(batch);
+            }
+            return MetakatStructure.read(metakat);
+        }
+    }
+
+    private java.nio.file.Path structureFile(Batch batch, boolean edit) throws IOException {
+        if (batch.getState() != Batch.State.GENERATED && batch.getState() != Batch.State.EDITING
+                && (edit || batch.getState() != Batch.State.EDITED)) {
+            throw new WebApplicationException(edit ? "Batch must be in GENERATED or EDITING state."
+                    : "Batch must be in GENERATED, EDITING or EDITED state.", Response.Status.CONFLICT);
+        }
+        if (batch.getPath() == null || batch.getPath().isBlank()) {
+            throw new WebApplicationException("Batch path is empty.", Response.Status.CONFLICT);
+        }
+        java.nio.file.Path folder = resolveFolderPath(batch.getPath());
+        java.nio.file.Path file = folder.resolve(MetakatJsonParser.RESULT_JSON);
+        if (!edit && !Files.isRegularFile(file)) {
+            file = folder.resolve(MetakatJsonParser.EDITED_RESULT_JSON);
+        }
+        if (!Files.isRegularFile(file)) {
+            throw new WebApplicationException("metakat.json not found for batchId=" + batch.getId(), Response.Status.NOT_FOUND);
+        }
+        return file;
     }
 
     @POST

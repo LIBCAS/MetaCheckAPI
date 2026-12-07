@@ -1,6 +1,7 @@
 package cz.cas.lib.metacheck.metakat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -73,12 +74,71 @@ class MetakatJsonParserTest {
         assertEquals("volume", objects.get(1).model);
         assertEquals("33333333-3333-3333-3333-333333333333", objects.get(2).uuid);
         assertEquals("page", objects.get(2).model);
-        assertEquals(0.76, objects.get(2).percentage);
-        assertObjectElement(objects.get(2), ElementInfoType.pageIndex, "1");
-        assertObjectElement(objects.get(2), ElementInfoType.pageNumber, "2");
-        assertObjectElement(objects.get(2), ElementInfoType.pageType, "NormalPage");
+        assertNull(objects.get(2).percentage);
+        assertEquals(1, objects.get(0).elementsInfoResponse.size());
+        assertObjectElement(objects.get(0), ElementInfoType.title, null);
+        assertEquals(6, objects.get(2).elementsInfoResponse.size());
+        assertObjectElement(objects.get(2), ElementInfoType.uuid, null);
+        assertObjectElement(objects.get(2), ElementInfoType.pageIndex, null);
+        assertObjectElement(objects.get(2), ElementInfoType.pageNumber, null);
+        assertObjectElement(objects.get(2), ElementInfoType.pageType, null);
         assertObjectElement(objects.get(2), ElementInfoType.side, null);
         assertObjectElement(objects.get(2), ElementInfoType.genre, null);
+    }
+
+    @Test
+    void extractObjectsReadsPageSummaryFromModsInsteadOfJson() throws Exception {
+        JSONObject page = new JSONObject("""
+                {"id":"page-id","type":"page","pageNumber":["JSON number",0.8],
+                 "editedByMetacheck":{"pageNumber":"Edited number"}}
+                """);
+        page.put("mods", """
+                <mods:mods xmlns:mods="http://www.loc.gov/mods/v3">
+                  <mods:identifier type="uuid">mods-page-id</mods:identifier>
+                  <mods:genre type="normalPage">page</mods:genre>
+                  <mods:note>left</mods:note>
+                  <mods:part type="normalPage">
+                    <mods:detail type="pageNumber"><mods:number>4</mods:number></mods:detail>
+                    <mods:extent unit="pages"><mods:start>4</mods:start></mods:extent>
+                  </mods:part>
+                  <mods:part>
+                    <mods:detail type="pageIndex"><mods:number>240</mods:number></mods:detail>
+                  </mods:part>
+                </mods:mods>
+                """);
+        JSONObject metakat = new JSONObject().put("elements", List.of(page));
+
+        ObjectInfoResponse object = new MetakatJsonParser(config()).extractObjects(metakat).get(0);
+
+        assertEquals("page-id", object.uuid);
+        assertEquals(List.of(ElementInfoType.uuid, ElementInfoType.pageIndex, ElementInfoType.pageNumber,
+                        ElementInfoType.pageType, ElementInfoType.side, ElementInfoType.genre),
+                object.elementsInfoResponse.stream().map(field -> field.field).toList());
+        assertObjectElement(object, ElementInfoType.uuid, "mods-page-id");
+        assertObjectElement(object, ElementInfoType.pageIndex, "240");
+        assertObjectElement(object, ElementInfoType.pageNumber, "4");
+        assertObjectElement(object, ElementInfoType.pageType, "normalPage");
+        assertObjectElement(object, ElementInfoType.side, "left");
+        assertObjectElement(object, ElementInfoType.genre, "page");
+    }
+
+    @Test
+    void extractObjectsReadsOnlyDirectTitleFromModsForOtherModels() throws Exception {
+        for (String model : List.of("article", "chapter", "issue", "supplement", "title", "volume", "other")) {
+            JSONObject element = new JSONObject().put("id", "object-id").put("type", model)
+                    .put("title", "JSON title").put("mods", """
+                            <mods xmlns="http://www.loc.gov/mods/v3">
+                              <relatedItem><titleInfo><title>Related title</title></titleInfo></relatedItem>
+                              <titleInfo><title>Příliš &amp; žluťoučký</title><subTitle>Subtitle</subTitle></titleInfo>
+                              <titleInfo type="alternative"><title>Alternative</title></titleInfo>
+                            </mods>
+                            """);
+            ObjectInfoResponse object = new MetakatJsonParser(config())
+                    .extractObjects(new JSONObject().put("elements", List.of(element))).get(0);
+
+            assertEquals(1, object.elementsInfoResponse.size());
+            assertObjectElement(object, ElementInfoType.title, "Příliš & žluťoučký");
+        }
     }
 
     @Test
@@ -108,90 +168,17 @@ class MetakatJsonParserTest {
     }
 
     @Test
-    void extractObjectsDistinguishesGeneratedEditedAndCertainValues() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "11111111-1111-1111-1111-111111111111",
-                      "pageIndex": 1,
-                      "pageNumber": "1",
-                      "pageType": "NormalPage",
-                      "side": "single_page"
-                    },
-                    {
-                      "type": "page",
-                      "id": "22222222-2222-2222-2222-222222222222",
-                      "pageIndex": [1, 0.5],
-                      "pageNumber": ["1", 0.5],
-                      "pageType": ["NormalPage", 0.5],
-                      "side": ["single_page", 0.5],
-                      "editedByMetacheck": {
-                        "pageIndex": 2,
-                        "pageNumber": "2",
-                        "pageType": "TitlePage",
-                        "side": "left"
-                      }
-                    },
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "pageIndex": [1, 1.0],
-                      "pageNumber": ["1", 1.0],
-                      "pageType": ["NormalPage", 1.0],
-                      "side": ["single_page", 1.0]
-                    },
-                    {
-                      "type": "page",
-                      "id": "44444444-4444-4444-4444-444444444444",
-                      "pageIndex": [1, 0.0],
-                      "pageNumber": ["1", 0.0],
-                      "pageType": ["NormalPage", 0.0],
-                      "side": ["single_page", 0.0]
-                    }
-                  ]
-                }
+    void extractObjectsDoesNotUseJsonConfidenceOrEditsWithoutMods() throws Exception {
+        JSONObject element = new JSONObject("""
+                {"type":"page","id":"page-id","pageIndex":[1,0.99],
+                 "pageNumber":["1",0.7],"pageType":["NormalPage",0.8],"side":["left",0.9],
+                 "editedByMetacheck":{"pageIndex":2,"pageNumber":"2","pageType":"TitlePage","side":"right"}}
                 """);
+        ObjectInfoResponse object = new MetakatJsonParser(config())
+                .extractObjects(new JSONObject().put("elements", List.of(element))).get(0);
 
-        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
-
-        assertEquals(1.5, objects.get(0).percentage);
-        assertEquals(2.0, objects.get(1).percentage);
-        assertEquals(1.0, objects.get(2).percentage);
-        assertEquals(0.0, objects.get(3).percentage);
+        assertNull(object.percentage);
     }
-
-    @Test
-    void extractObjectsUsesFullPercentageForEditedRequiredFields() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                      "batch_index": 0,
-                      "pageIndex": [1, 0.91],
-                      "pageNumber": null,
-                      "pageType": ["NormalPage", 0.76],
-                      "side": ["single_page", 0.88],
-                      "editedByMetacheck": {
-                        "pageIndex": 2,
-                        "pageNumber": ""
-                      }
-                    }
-                  ]
-                }
-                """);
-
-        List<ObjectInfoResponse> objects = new MetakatJsonParser(config()).extractObjects(metakat);
-
-        assertEquals(1, objects.size());
-        assertEquals(0.76, objects.get(0).percentage);
-    }
-
     @Test
     void extractObjectsKeepsLegacyObjectFallback() throws Exception {
         JSONObject metakat = new JSONObject("""
@@ -231,40 +218,45 @@ class MetakatJsonParserTest {
     }
 
     @Test
-    void getMetadataReadsConfiguredFieldsForObjectModel() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                      "batch_index": 0,
-                      "pageIndex": 1,
-                      "pageNumber": ["1", 0.82, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
-                      "pageType": ["NormalPage", 0.76],
-                      "side": null
-                    }
-                  ]
-                }
-                """);
+    void getMetadataReturnsCompleteModsWithoutInterpretingOrChangingIt() throws Exception {
+        String mods = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <mods:mods xmlns:mods="http://www.loc.gov/mods/v3" xmlns:p="https://github.com/DCGM/MetaKat/ns/provenance/1.0">
+                  <mods:titleInfo><mods:title>Příliš &amp; žluťoučký</mods:title></mods:titleInfo>
+                  <mods:extension type="metakatProvenance"><p:provenance version="1.0">
+                    <p:assertion selectedEvent="event"><p:event id="event">
+                      <p:confidence>0.91</p:confidence>
+                    </p:event></p:assertion>
+                  </p:provenance></mods:extension>
+                </mods:mods>
+                """;
+        JSONObject element = new JSONObject().put("id", "uuid:object-id").put("type", "volume")
+                .put("mods", mods).put("title", "Ignored JSON title")
+                .put("editedByMetacheck", new JSONObject().put("title", "Ignored override"));
+        JSONObject metakat = new JSONObject().put("elements", List.of(element));
 
-        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333"
-        );
+        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(metakat, "uuid:object-id");
 
-        assertEquals("33333333-3333-3333-3333-333333333333", metadata.uuid);
-        assertEquals("page", metadata.model);
-        assertEquals(6, metadata.elementsInfoResponse.size());
-        assertElement(metadata, ElementInfoType.uuid, "33333333-3333-3333-3333-333333333333", null);
-        assertElement(metadata, ElementInfoType.pageIndex, "1", null);
-        assertElement(metadata, ElementInfoType.pageNumber, "1", "0.82");
-        assertElement(metadata, ElementInfoType.pageType, "NormalPage", "0.76");
-        assertElement(metadata, ElementInfoType.side, null, null);
-        assertElement(metadata, ElementInfoType.genre, null, null);
+        assertEquals("object-id", metadata.uuid);
+        assertEquals("volume", metadata.model);
+        assertEquals(mods, metadata.mods);
+        JSONObject serialized = new JSONObject(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(metadata));
+        assertEquals(java.util.Set.of("uuid", "model", "mods", "evidence"), serialized.keySet());
+        assertTrue(serialized.getJSONArray("evidence").isEmpty());
+        assertEquals(mods, serialized.getString("mods"));
     }
 
+    @Test
+    void getMetadataDistinguishesMissingModsFromMissingObject() throws Exception {
+        JSONObject element = new JSONObject().put("id", "object-id").put("type", "page");
+        JSONObject metakat = new JSONObject().put("elements", List.of(element));
+        MetakatJsonParser parser = new MetakatJsonParser(config());
+
+        assertNull(parser.getMetadata(metakat, "object-id").mods);
+        element.put("mods", JSONObject.NULL);
+        assertNull(parser.getMetadata(metakat, "object-id").mods);
+        assertNull(parser.getMetadata(metakat, "unknown"));
+    }
     @Test
     void getImageFilenameReadsPageToImageMappingForElementId() throws Exception {
         JSONObject metakat = new JSONObject("""
@@ -290,394 +282,41 @@ class MetakatJsonParserTest {
     }
 
     @Test
-    void getMetadataCreatesOneResponseForEachMultiValueItem() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "volume",
-                      "id": "22222222-2222-2222-2222-222222222222",
-                      "author": [
-                        ["Author A", 0.91, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
-                        ["Author B", 0.86, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]
-                      ]
-                    }
-                  ]
-                }
-                """);
+    void replaceMetadataReplacesOnlyTargetModsAndReturnsNewXml() throws Exception {
+        String original = "<mods xmlns='http://www.loc.gov/mods/v3'><genre>page</genre></mods>";
+        String edited = "<mods xmlns='http://www.loc.gov/mods/v3'><note>left</note><genre>reprePage</genre></mods>";
+        JSONObject first = new JSONObject().put("id", "first").put("type", "page").put("mods", original)
+                .put("pageIndex", 1).put("editedByMetacheck", new JSONObject().put("pageNumber", "old override"));
+        JSONObject second = new JSONObject().put("id", "second").put("type", "page").put("mods", original);
+        JSONObject metakat = new JSONObject().put("elements", List.of(first, second));
+        MetakatJsonParser parser = new MetakatJsonParser(config());
 
-        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
-                metakat,
-                "22222222-2222-2222-2222-222222222222"
-        );
+        assertTrue(parser.replaceMetadata(metakat, "uuid:first", new JSONObject().put("mods", edited).toString()));
 
-        assertEquals("volume", metadata.model);
-        assertElement(metadata, ElementInfoType.author, "Author A", "0.91");
-        assertElement(metadata, ElementInfoType.author, "Author B", "0.86");
+        String annotated = parser.getMetadata(metakat, "first").mods;
+        ModsValidator.validate(annotated);
+        assertTrue(annotated.contains(">left</note>"));
+        assertTrue(annotated.contains(">reprePage</genre>"));
+        assertTrue(annotated.contains("action=\"annotate\""));
+        assertEquals(original, second.getString("mods"));
+        assertEquals(1, first.getInt("pageIndex"));
+        assertEquals("old override", first.getJSONObject("editedByMetacheck").getString("pageNumber"));
+        assertFalse(parser.replaceMetadata(metakat, "missing", new JSONObject().put("mods", edited).toString()));
     }
 
     @Test
-    void getMetadataMapsJsonAbstractFieldToResponseEnum() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "article",
-                      "id": "44444444-4444-4444-4444-444444444444",
-                      "parent_id": "11111111-1111-1111-1111-111111111111",
-                      "abstract": ["Summary", 0.71, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"]
-                    }
-                  ]
-                }
-                """);
+    void replaceMetadataRejectsInvalidModsWithoutChangingObject() throws Exception {
+        JSONObject element = new JSONObject().put("id", "page-id").put("type", "page").put("mods", "original");
+        JSONObject metakat = new JSONObject().put("elements", List.of(element));
+        String before = metakat.toString();
+        MetakatJsonParser parser = new MetakatJsonParser(config());
 
-        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
-                metakat,
-                "44444444-4444-4444-4444-444444444444"
-        );
-
-        assertElement(metadata, ElementInfoType.abstrakt, "Summary", "0.71");
+        assertThrows(IllegalArgumentException.class, () -> parser.replaceMetadata(metakat, "page-id",
+                new JSONObject().put("mods", "<mods xmlns='http://www.loc.gov/mods/v3'><unknown/></mods>").toString()));
+        assertEquals(before, metakat.toString());
+        assertThrows(IllegalArgumentException.class, () -> parser.replaceMetadata(metakat, "page-id", "{}"));
+        assertEquals(before, metakat.toString());
     }
-
-    @Test
-    void getMetadataReadsEditedValuesFromEditedByMetacheck() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                      "batch_index": 0,
-                      "pageIndex": 1,
-                      "pageNumber": ["1", 0.82, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
-                      "pageType": ["NormalPage", 0.76],
-                      "side": ["single_page", 0.88],
-                      "editedByMetacheck": {
-                        "pageNumber": "2",
-                        "side": null
-                      }
-                    }
-                  ]
-                }
-                """);
-
-        MetadataResponse metadata = new MetakatJsonParser(config()).getMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333"
-        );
-
-        assertElement(metadata, ElementInfoType.pageNumber, "1", true, "2", "0.82");
-        assertElement(metadata, ElementInfoType.side, "single_page", true, null, "0.88");
-        assertElement(metadata, ElementInfoType.pageType, "NormalPage", false, null, "0.76");
-    }
-
-    @Test
-    void replaceMetadataWritesEditedValuesToEditedByMetacheck() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "article",
-                      "id": "44444444-4444-4444-4444-444444444444",
-                      "parent_id": "11111111-1111-1111-1111-111111111111",
-                      "abstract": ["Summary", 0.71, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
-                      "author": [
-                        ["Author A", 0.91, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
-                        ["Author B", 0.86, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]
-                      ]
-                    }
-                  ]
-                }
-                """);
-
-        boolean replaced = new MetakatJsonParser(config()).replaceMetadata(
-                metakat,
-                "44444444-4444-4444-4444-444444444444",
-                """
-                        {
-                          "uuid": "44444444-4444-4444-4444-444444444444",
-                          "model": "article",
-                          "elementsInfoResponse": [
-                            {
-                              "field": "abstrakt",
-                              "originalValue": "Summary",
-                              "editedValue": "Edited summary",
-                              "percentage": "0.71"
-                            },
-                            {
-                              "field": "uuid",
-                              "originalValue": "44444444-4444-4444-4444-444444444444",
-                              "editedValue": "55555555-5555-5555-5555-555555555555"
-                            },
-                            {
-                              "field": "author",
-                              "originalValue": "Author A",
-                              "editedValue": "Edited Author A",
-                              "percentage": "0.91"
-                            },
-                            {
-                              "field": "author",
-                              "originalValue": "Author B",
-                              "editedValue": "Edited Author B",
-                              "percentage": "0.86"
-                            }
-                          ]
-                        }
-                        """
-        );
-
-        JSONObject editedByMetacheck = metakat.getJSONArray("elements").getJSONObject(0).getJSONObject("editedByMetacheck");
-        assertTrue(replaced);
-        assertEquals("Edited summary", editedByMetacheck.getString("abstract"));
-        assertEquals("55555555-5555-5555-5555-555555555555", editedByMetacheck.getString("id"));
-        assertEquals("Edited Author A", editedByMetacheck.getJSONArray("author").getString(0));
-        assertEquals("Edited Author B", editedByMetacheck.getJSONArray("author").getString(1));
-    }
-
-    @Test
-    void replaceMetadataDistinguishesNullValueAndPreservesExistingEdits() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                      "batch_index": 0,
-                      "pageIndex": 1,
-                      "pageNumber": ["1", 0.82, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
-                      "pageType": ["NormalPage", 0.76],
-                      "editedByMetacheck": {
-                        "pageType": "TitlePage"
-                      }
-                    }
-                  ]
-                }
-                """);
-
-        new MetakatJsonParser(config()).replaceMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333",
-                """
-                        {
-                          "uuid": "33333333-3333-3333-3333-333333333333",
-                          "model": "page",
-                          "elementsInfoResponse": [
-                            {
-                              "field": "pageIndex",
-                              "originalValue": "1",
-                              "edited": true,
-                              "editedValue": null
-                            },
-                            {
-                              "field": "pageNumber",
-                              "originalValue": "1",
-                              "edited": true,
-                              "editedValue": "2"
-                            },
-                            {
-                              "field": "pageType",
-                              "originalValue": "NormalPage",
-                              "edited": false,
-                              "editedValue": null
-                            }
-                          ]
-                        }
-                        """
-        );
-
-        JSONObject editedByMetacheck = metakat.getJSONArray("elements").getJSONObject(0).getJSONObject("editedByMetacheck");
-        assertTrue(editedByMetacheck.has("pageIndex"));
-        assertTrue(editedByMetacheck.isNull("pageIndex"));
-        assertTrue(editedByMetacheck.has("pageNumber"));
-        assertEquals("2", editedByMetacheck.getString("pageNumber"));
-        assertEquals("TitlePage", editedByMetacheck.getString("pageType"));
-    }
-
-    @Test
-    void replaceMetadataRejectsEmptyEditedValue() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                      "batch_index": 0,
-                      "pageNumber": ["1", 0.82]
-                    }
-                  ]
-                }
-                """);
-
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> new MetakatJsonParser(config()).replaceMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333",
-                """
-                        {
-                          "elementsInfoResponse": [
-                            {
-                              "field": "pageNumber",
-                              "edited": true,
-                              "editedValue": ""
-                            }
-                          ]
-                        }
-                        """
-        ));
-
-        assertTrue(ex.getMessage().contains("non-empty"));
-    }
-
-    @Test
-    void replaceMetadataValidatesPageTypeAndSideEditedValuesAgainstMetakatSchema() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "batch_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                      "batch_index": 0,
-                      "pageType": ["NormalPage", 0.76],
-                      "side": ["single_page", 0.88]
-                    }
-                  ]
-                }
-                """);
-
-        new MetakatJsonParser(config()).replaceMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333",
-                """
-                        {
-                          "elementsInfoResponse": [
-                            {
-                              "field": "pageType",
-                              "editedValue": "TitlePage"
-                            },
-                            {
-                              "field": "side",
-                              "editedValue": "left"
-                            }
-                          ]
-                        }
-                        """
-        );
-
-        JSONObject editedByMetacheck = metakat.getJSONArray("elements").getJSONObject(0).getJSONObject("editedByMetacheck");
-        assertEquals("TitlePage", editedByMetacheck.getString("pageType"));
-        assertEquals("left", editedByMetacheck.getString("side"));
-
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> new MetakatJsonParser(config()).replaceMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333",
-                """
-                        {
-                          "elementsInfoResponse": [
-                            {
-                              "field": "pageType",
-                              "editedValue": "InvalidPageType"
-                            }
-                          ]
-                        }
-                        """
-        ));
-        assertTrue(ex.getMessage().contains("pageType"));
-    }
-
-    @Test
-    void replaceMetadataCreatesRepresentativePageOverrideMissingFromMetakat() throws Exception {
-        JSONObject metakat = new JSONObject("""
-                {
-                  "elements": [
-                    {
-                      "type": "page",
-                      "id": "33333333-3333-3333-3333-333333333333",
-                      "pageIndex": 1
-                    }
-                  ]
-                }
-                """);
-
-        MetadataResponse original = new MetakatJsonParser(config()).getMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333"
-        );
-        assertElement(original, ElementInfoType.genre, null, false, null, null);
-
-        new MetakatJsonParser(config()).replaceMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333",
-                """
-                        {
-                          "elementsInfoResponse": [
-                            {
-                              "field": "genre",
-                              "edited": true,
-                              "editedValue": "reprePage"
-                            }
-                          ]
-                        }
-                        """
-        );
-
-        JSONObject edited = metakat.getJSONArray("elements").getJSONObject(0)
-                .getJSONObject("editedByMetacheck");
-        assertEquals("reprePage", edited.getString("genre"));
-
-        MetadataResponse updated = new MetakatJsonParser(config()).getMetadata(
-                metakat,
-                "33333333-3333-3333-3333-333333333333"
-        );
-        assertElement(updated, ElementInfoType.genre, null, true, "reprePage", null);
-
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                new MetakatJsonParser(config()).replaceMetadata(
-                        metakat,
-                        "33333333-3333-3333-3333-333333333333",
-                        """
-                                {
-                                  "elementsInfoResponse": [
-                                    {
-                                      "field": "genre",
-                                      "edited": true,
-                                      "editedValue": "cover"
-                                    }
-                                  ]
-                                }
-                                """
-                ));
-        assertTrue(ex.getMessage().contains("genre"));
-    }
-
-    private static void assertElement(
-            MetadataResponse metadata,
-            ElementInfoType field,
-            String originalValue,
-            String percentage
-    ) {
-        assertElement(metadata, field, originalValue, false, null, percentage);
-    }
-
-    private static void assertElement(
-            MetadataResponse metadata,
-            ElementInfoType field,
-            String originalValue,
-            boolean edited,
-            String editedValue,
-            String percentage
-    ) {
-        boolean found = metadata.elementsInfoResponse.stream().anyMatch(element ->
-                element.field == field
-                        && java.util.Objects.equals(originalValue, element.originalValue)
-                        && edited == element.edited
-                        && java.util.Objects.equals(editedValue, element.editedValue)
-                        && java.util.Objects.equals(percentage, element.percentage));
-        assertEquals(true, found, "Missing metadata field: " + field);
-    }
-
     private static void assertObjectElement(
             ObjectInfoResponse object,
             ElementInfoType field,

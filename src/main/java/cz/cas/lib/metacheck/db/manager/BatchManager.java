@@ -102,7 +102,7 @@ public class BatchManager {
         });
     }
 
-    public Batch startWaitingBatch(Batch batch) {
+    public synchronized Batch startWaitingBatch(Batch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
         Batch current = findBatch(batch.getId());
         if (current.getState() == Batch.State.STOPPED) {
@@ -116,7 +116,7 @@ public class BatchManager {
         return updateBatch(current);
     }
 
-    public Batch updateRunningLog(Batch batch, String log) {
+    public synchronized Batch updateRunningLog(Batch batch, String log) {
         Objects.requireNonNull(batch, "batch must not be null");
 
         Batch current = findBatch(batch.getId());
@@ -141,7 +141,7 @@ public class BatchManager {
         return existingLog + System.lineSeparator() + line;
     }
 
-    public Batch finishedWithError(Batch batch, Throwable t) {
+    public synchronized Batch finishedWithError(Batch batch, Throwable t) {
         Objects.requireNonNull(batch, "batch must not be null");
         Batch current = findBatch(batch.getId());
         if (current.getState() == Batch.State.STOPPED) {
@@ -154,7 +154,7 @@ public class BatchManager {
         return updateBatch(current);
     }
 
-    public Batch finishedSuccesfully(Batch batch) {
+    public synchronized Batch finishedSuccesfully(Batch batch) {
         Batch current = findBatch(batch.getId());
         if (current.getState() == Batch.State.STOPPED) {
             return current;
@@ -164,7 +164,7 @@ public class BatchManager {
         return updateBatch(current);
     }
 
-    public Batch stopBatch(Integer batchId) {
+    public synchronized Batch stopBatch(Integer batchId) {
         Objects.requireNonNull(batchId, "batchId must not be null");
 
         Batch batch = findBatch(batchId);
@@ -176,7 +176,7 @@ public class BatchManager {
         return updateBatch(batch);
     }
 
-    public Batch restartBatch(Integer batchId) {
+    public synchronized Batch restartBatch(Integer batchId) {
         Objects.requireNonNull(batchId, "batchId must not be null");
 
         Batch batch = findBatch(batchId);
@@ -184,8 +184,21 @@ public class BatchManager {
             throw new WebApplicationException("Batch cannot be restarted from state " + batch.getState(), Response.Status.CONFLICT);
         }
         batch.setState(Batch.State.PLANNED);
-        batch.setLog(appendLogLine(batch.getLog(), "Batch restarted by API request."));
+        batch.setLog(appendLogLine(batch.getLog(), "Batch restarted by API request. Resuming step "
+                + (batch.getProcessingStep() == null ? Batch.ProcessingStep.PREPARING : batch.getProcessingStep()) + "."));
         return updateBatch(batch);
+    }
+
+    public synchronized void checkpoint(Batch batch, Batch.ProcessingStep step, String jobId) {
+        Batch current = findBatch(batch.getId());
+        if (current.getState() == Batch.State.STOPPED) {
+            throw new cz.cas.lib.metacheck.process.BatchStoppedException(batch.getId());
+        }
+        current.setProcessingStep(step);
+        current.setMetakatJobId(jobId);
+        Batch updated = updateBatch(current);
+        batch.setProcessingStep(updated.getProcessingStep());
+        batch.setMetakatJobId(updated.getMetakatJobId());
     }
 
     public boolean isStopRequested(Integer batchId) {

@@ -168,12 +168,37 @@ public class ObjectResource {
     @Produces(MediaType.APPLICATION_JSON)
     public List<MetadataResponse> updateObjectMetadataBulk(
             @FormParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
+            @FormParam(RestConfig.OBJECT_PID_PARAM) List<String> pids,
+            @FormParam("field") String field,
+            @FormParam("value") String value,
             @FormParam(RestConfig.OBJECT_JSON_UPDATES_PARAM) String updatesJson
     ) throws IOException {
         requireFormParam(batchId, RestConfig.BATCH_ID_PARAM);
-        requireFormParam(updatesJson, RestConfig.OBJECT_JSON_UPDATES_PARAM);
-
-        List<MetadataUpdate> updates = parseMetadataUpdates(updatesJson);
+        List<MetadataUpdate> updates;
+        if (updatesJson != null) {
+            if ((pids != null && !pids.isEmpty()) || field != null || value != null) {
+                throw new WebApplicationException("Use either updates or pid/field/value.", Response.Status.BAD_REQUEST);
+            }
+            updates = parseMetadataUpdates(updatesJson);
+        } else {
+            requireFormParam(field, "field");
+            requireFormParam(value, "value");
+            if (pids == null || pids.isEmpty()) {
+                throw new WebApplicationException("At least one pid is required.", Response.Status.BAD_REQUEST);
+            }
+            updates = new ArrayList<>(pids.size());
+            Set<String> unique = new HashSet<>();
+            for (String pid : pids) {
+                if (pid == null || pid.isBlank()) {
+                    throw new WebApplicationException("pid must not be blank.", Response.Status.BAD_REQUEST);
+                }
+                String normalized = pid.trim().replaceFirst("^uuid:", "");
+                if (normalized.isBlank() || !unique.add(normalized)) {
+                    throw new WebApplicationException("PIDs must be non-empty and unique.", Response.Status.BAD_REQUEST);
+                }
+                updates.add(new MetadataUpdate(normalized, null));
+            }
+        }
         BatchContext context = loadEditableBatch(batchId);
         Batch batch = context.batch();
         java.nio.file.Path metakatJson = requireMetakatJson(context.folder(), batchId);
@@ -182,7 +207,13 @@ public class ObjectResource {
         for (MetadataUpdate update : updates) {
             boolean replaced;
             try {
-                replaced = metakatJsonParser.replaceMetadata(metakat, update.pid(), update.metadata());
+                if (updatesJson == null) {
+                    replaced = metakatJsonParser.updateMetadataField(metakat, update.pid(), field, value);
+                } else if (new JSONObject(update.metadata()).has("mods")) {
+                    replaced = metakatJsonParser.replaceMetadata(metakat, update.pid(), update.metadata());
+                } else {
+                    replaced = metakatJsonParser.updateMetadataFields(metakat, update.pid(), update.metadata());
+                }
             } catch (IllegalArgumentException ex) {
                 throw new WebApplicationException(ex.getMessage(), Response.Status.BAD_REQUEST);
             }
@@ -205,6 +236,10 @@ public class ObjectResource {
             }
         }
         return result;
+    }
+
+    public List<MetadataResponse> updateObjectMetadataBulk(Integer batchId, String updatesJson) throws IOException {
+        return updateObjectMetadataBulk(batchId, null, null, null, updatesJson);
     }
 
     static List<MetadataUpdate> parseMetadataUpdates(String json) {
@@ -235,7 +270,8 @@ public class ObjectResource {
             if (!(pidValue instanceof String pid) || pid.isBlank()) {
                 throw invalidUpdate(i, ".pid must be a non-empty string.");
             }
-            if (!pids.add(pid)) {
+            String normalized = pid.trim().replaceFirst("^uuid:", "");
+            if (normalized.isBlank() || !pids.add(normalized)) {
                 throw invalidUpdate(i, ".pid must be unique.");
             }
             Object metadataValue = update.opt(RestConfig.OBJECT_JSON_METADATA_PARAM);
@@ -243,8 +279,16 @@ public class ObjectResource {
                 throw invalidUpdate(i, ".metadata must be an object.");
             }
             String metadataJson = metadata.toString();
-            MetadataRequestValidator.validateMetadataJson(metadataJson);
-            updates.add(new MetadataUpdate(pid, metadataJson));
+            if (metadata.has("mods")) {
+                MetadataRequestValidator.validateMetadataJson(metadataJson);
+            } else {
+                try {
+                    MetakatJsonParser.validateMetadataFieldUpdates(metadata);
+                } catch (IllegalArgumentException ex) {
+                    throw invalidUpdate(i, ".metadata: " + ex.getMessage());
+                }
+            }
+            updates.add(new MetadataUpdate(normalized, metadataJson));
         }
         return updates;
     }

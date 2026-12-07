@@ -48,6 +48,8 @@ class EmpireDbIntegrationTest {
         created.setPath("/data/batch-1");
         created.setLog("created");
         created.setProarcBatchId(42);
+        created.setMetakatJobId("existing-job");
+        created.setProcessingStep(Batch.ProcessingStep.DOWNLOADING);
 
         withTransactionVoid(factory, dao -> dao.update(created));
 
@@ -60,6 +62,8 @@ class EmpireDbIntegrationTest {
         assertEquals(Batch.State.PLANNED, found.get().getState());
         assertEquals("/data/batch-1", found.get().getPath());
         assertEquals(Integer.valueOf(42), found.get().getProarcBatchId());
+        assertEquals("existing-job", found.get().getMetakatJobId());
+        assertEquals(Batch.ProcessingStep.DOWNLOADING, found.get().getProcessingStep());
 
         BatchFilter filter = BatchFilter.builder()
                 .state(Batch.State.PLANNED)
@@ -69,6 +73,8 @@ class EmpireDbIntegrationTest {
 
         List<Batch> filtered = withTransactionResult(factory, dao -> dao.findByFilter(filter));
         assertEquals(1, filtered.size());
+        assertEquals("existing-job", filtered.getFirst().getMetakatJobId());
+        assertEquals(Batch.ProcessingStep.DOWNLOADING, filtered.getFirst().getProcessingStep());
         assertEquals(Integer.valueOf(1), withTransactionResult(factory, dao -> Integer.valueOf(dao.countByFilter(filter))));
 
         withTransactionVoid(factory, dao -> dao.deleteById(created.getId()));
@@ -138,10 +144,88 @@ class EmpireDbIntegrationTest {
         assertEquals(MetacheckDatabase.VERSION, actualVersion.getVersion());
     }
 
+    @Test
+    void upgradesVersionThreeWithoutLosingExistingBatchesAndCanInitializeAgain() throws Exception {
+        JdbcDataSource dataSource = createDataSource();
+        createVersionOneSchema(dataSource);
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE metacheck_batch ADD COLUMN proarc_batch_id INTEGER");
+            statement.execute("ALTER TABLE metacheck_batch ADD COLUMN engine VARCHAR(50)");
+            statement.execute("INSERT INTO metacheck_version (datum, version) VALUES (CURRENT_TIMESTAMP, 3)");
+            statement.execute("INSERT INTO metacheck_batch (create_date, update_date, state, path) "
+                    + "VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'FAILED', 'legacy-batch')");
+        }
+        EmpireDaoFactory factory = initFactory(dataSource);
+        Batch batch = withTransactionResult(factory, dao -> dao.findByFilter(BatchFilter.builder().build())).getFirst();
+        assertEquals("legacy-batch", batch.getPath());
+        assertEquals(Batch.State.FAILED, batch.getState());
+        org.junit.jupiter.api.Assertions.assertNull(batch.getMetakatJobId());
+        org.junit.jupiter.api.Assertions.assertNull(batch.getProcessingStep());
+        initFactory(dataSource);
+        try (Connection connection = dataSource.getConnection()) {
+            assertTrue(columnExists(connection, "metacheck_batch", "metakat_job_id"));
+            assertTrue(columnExists(connection, "metacheck_batch", "processing_step"));
+            assertEquals(4, newestSchemaVersion(connection));
+        }
+    }
+
     private static EmpireDaoFactory initFactory(DataSource dataSource) {
         EmpireDaoFactory factory = new EmpireDaoFactory(EmpireConfiguration.postgres(dataSource));
         factory.init();
         return factory;
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 3})
+    void versionThreeMigrationMustDisableAutoCommitBeforeCommitting(int existingColumns) throws Exception {
+        JdbcDataSource dataSource = createDataSource();
+        createVersionOneSchema(dataSource);
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE metacheck_batch ADD COLUMN proarc_batch_id INTEGER");
+            statement.execute("ALTER TABLE metacheck_batch ADD COLUMN engine VARCHAR(50)");
+            statement.execute("INSERT INTO metacheck_version (datum, version) VALUES (CURRENT_TIMESTAMP, 3)");
+            if ((existingColumns & 1) != 0) {
+                statement.execute("ALTER TABLE metacheck_batch ADD COLUMN metakat_job_id VARCHAR(200)");
+            }
+            if ((existingColumns & 2) != 0) {
+                statement.execute("ALTER TABLE metacheck_batch ADD COLUMN processing_step VARCHAR(30)");
+            }
+        }
+        initFactory(strictTransactions(dataSource));
+        try (Connection connection = dataSource.getConnection()) {
+            assertEquals(4, newestSchemaVersion(connection));
+            assertTrue(columnExists(connection, "metacheck_batch", "metakat_job_id"));
+            assertTrue(columnExists(connection, "metacheck_batch", "processing_step"));
+        }
+        initFactory(strictTransactions(dataSource));
+    }
+
+    /** H2 permits commit in auto-commit mode; PostgreSQL correctly rejects it. */
+    private static DataSource strictTransactions(DataSource delegate) {
+        return (DataSource) java.lang.reflect.Proxy.newProxyInstance(DataSource.class.getClassLoader(),
+                new Class<?>[]{DataSource.class}, (proxy, method, args) -> {
+                    Object value;
+                    try {
+                        value = method.invoke(delegate, args);
+                    } catch (java.lang.reflect.InvocationTargetException ex) {
+                        throw ex.getCause();
+                    }
+                    if (!(value instanceof Connection connection)) {
+                        return value;
+                    }
+                    return java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                            new Class<?>[]{Connection.class}, (connectionProxy, connectionMethod, connectionArgs) -> {
+                                if (("commit".equals(connectionMethod.getName()) || "rollback".equals(connectionMethod.getName()))
+                                        && connection.getAutoCommit()) {
+                                    throw new SQLException("Cannot commit when autoCommit is enabled.");
+                                }
+                                try {
+                                    return connectionMethod.invoke(connection, connectionArgs);
+                                } catch (java.lang.reflect.InvocationTargetException ex) {
+                                    throw ex.getCause();
+                                }
+                            });
+                });
     }
 
     private static JdbcDataSource createDataSource() {

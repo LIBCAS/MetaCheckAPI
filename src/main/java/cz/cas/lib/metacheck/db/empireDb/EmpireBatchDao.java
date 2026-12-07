@@ -87,7 +87,8 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
         Objects.requireNonNull(filter, "filter must not be null");
 
         DBCommand cmd = database.createCommand();
-        cmd.select(table.id, table.createDate, table.updateDate, table.state, table.proarcBatchId, table.path, table.log, table.engine);
+        cmd.select(table.id, table.createDate, table.updateDate, table.state, table.proarcBatchId, table.path, table.log, table.engine,
+                table.metakatJobId, table.processingStep);
         addWhereByFilter(cmd, filter);
 
         EmpireUtils.addOrderBy(cmd, filter.getOrderBy(), filter.getOrderSort(), table.id, true);
@@ -154,6 +155,8 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
             record.setValue(table.updateDate, batch.getUpdateDate());
             record.setValue(table.path, batch.getPath());
             record.setValue(table.engine, batch.getEngine());
+            record.setValue(table.metakatJobId, batch.getMetakatJobId());
+            record.setValue(table.processingStep, batch.getProcessingStep() == null ? null : batch.getProcessingStep().name());
             record.setValue(table.proarcBatchId, batch.getProarcBatchId());
             return record;
         } else {
@@ -171,6 +174,9 @@ public class EmpireBatchDao extends EmpireDao implements BatchDao {
         targetBatch.setPath(record.getString(table.path));
         targetBatch.setLog(record.getString(table.log));
         targetBatch.setEngine(record.getString(table.engine));
+        targetBatch.setMetakatJobId(record.getString(table.metakatJobId));
+        String step = record.getString(table.processingStep);
+        targetBatch.setProcessingStep(step == null || step.isBlank() ? null : Batch.ProcessingStep.valueOf(step));
         return Optional.of(targetBatch);
     }
 

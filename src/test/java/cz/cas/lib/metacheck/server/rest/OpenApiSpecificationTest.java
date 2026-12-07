@@ -273,6 +273,13 @@ class OpenApiSpecificationTest {
 
         JSONObject schemas = loadSpec().getJSONObject("components").getJSONObject("schemas");
         assertTrue(schemas.has("MetadataResponse"));
+        JSONObject metadata = schemas.getJSONObject("MetadataResponse");
+        assertEquals(java.util.Set.of("uuid", "model", "mods", "evidence"), metadata.getJSONObject("properties").keySet());
+        assertEquals("#/components/schemas/SourceEvidence", metadata.getJSONObject("properties")
+                .getJSONObject("evidence").getJSONObject("items").getString("$ref"));
+        assertTrue(metadata.getJSONArray("required").toList().contains("mods"));
+        assertEquals(java.util.List.of("string", "null"), metadata.getJSONObject("properties")
+                .getJSONObject("mods").getJSONArray("type").toList());
         assertTrue(schemas.has("ElementInfo"));
         assertTrue(schemas.has("ElementInfoType"));
         assertTrue(schemas.getJSONObject("ElementInfoType").getJSONArray("enum").toString().contains("pageNumber"));
@@ -293,7 +300,8 @@ class OpenApiSpecificationTest {
                 .getJSONObject("post");
 
         assertEquals("updateObjectMetadata", post.getString("operationId"));
-        assertTrue(post.getString("description").contains("editedByMetacheck"));
+        assertTrue(post.getString("description").contains("metadata.mods"));
+        assertTrue(post.getString("description").contains("MODS 3.8"));
         assertEquals("#/components/schemas/UpdateObjectMetadataForm", post.getJSONObject("requestBody")
                 .getJSONObject("content")
                 .getJSONObject("application/x-www-form-urlencoded")
@@ -311,10 +319,15 @@ class OpenApiSpecificationTest {
                 .getJSONObject("schemas")
                 .getJSONObject("UpdateObjectMetadataForm");
         assertTrue(form.getJSONArray("required").toString().contains("metadata"));
-        assertEquals("#/components/schemas/MetadataResponse", form.getJSONObject("properties")
+        assertEquals("#/components/schemas/MetadataUpdate", form.getJSONObject("properties")
                 .getJSONObject("metadata")
                 .getJSONObject("contentSchema")
                 .getString("$ref"));
+        JSONObject update = loadSpec().getJSONObject("components").getJSONObject("schemas")
+                .getJSONObject("MetadataUpdate");
+        assertEquals(java.util.List.of("mods"), update.getJSONArray("required").toList());
+        assertEquals("string", update.getJSONObject("properties").getJSONObject("mods").getString("type"));
+        assertFalse(update.getJSONObject("properties").has("elementsInfoResponse"));
     }
 
     @Test
@@ -336,6 +349,15 @@ class OpenApiSpecificationTest {
                 .getJSONObject("application/json")
                 .getJSONObject("schema")
                 .getString("type"));
+        JSONObject schemas = loadSpec().getJSONObject("components").getJSONObject("schemas");
+        JSONObject form = schemas.getJSONObject("BulkMetadataUpdateForm");
+        assertEquals("array", form.getJSONObject("properties").getJSONObject("pid").getString("type"));
+        assertTrue(form.getJSONObject("properties").has("field"));
+        assertTrue(form.getJSONObject("properties").has("value"));
+        assertEquals(2, form.getJSONArray("oneOf").length());
+        assertTrue(schemas.getJSONObject("BulkMetadataField").getJSONArray("enum").toList().contains("pageIndex"));
+        assertEquals(2, schemas.getJSONObject("BulkMetadataUpdate").getJSONObject("properties")
+                .getJSONObject("metadata").getJSONArray("oneOf").length());
     }
 
     @Test

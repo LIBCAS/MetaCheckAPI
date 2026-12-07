@@ -1,19 +1,17 @@
 package cz.cas.lib.metacheck.server.rest.dto;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class MetadataResponse {
     public String uuid;
     public String model;
-    public List<ElementInfoResponse> elementsInfoResponse = new ArrayList<>();
+    public String mods;
+    public java.util.List<SourceEvidenceResponse> evidence = java.util.List.of();
 
     public MetadataResponse() {
     }
 
-    public MetadataResponse(String uuid, String model, List<ElementInfoResponse> list) {
+    public MetadataResponse(String uuid, String model, String mods) {
         this.uuid = uuid;
         this.model = model;
-        this.elementsInfoResponse = list;
+        this.mods = mods;
     }
 }

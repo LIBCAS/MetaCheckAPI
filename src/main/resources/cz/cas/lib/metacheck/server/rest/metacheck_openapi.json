@@ -8,20 +8,45 @@
   "servers": [
     {
       "url": "../rest/v1",
-      "description": "REST API base path relative to this OpenAPI document"
+      "description": "Základní cesta REST API relativně k tomuto dokumentu OpenAPI."
     }
   ],
   "paths": {
+    "/batch/{batchId}/structure": {
+      "parameters": [{"name":"batchId","in":"path","required":true,"schema":{"type":"integer"}}],
+      "get": {
+        "tags": ["Batch"], "operationId": "getStructure",
+        "summary": "Read the proposed or currently edited hierarchy",
+        "description": "Available in GENERATED, EDITING and EDITED states. Elements are ordered; parent_id is null for roots. Page indexes and type are informational. After finalization reads metakat_edited.json.",
+        "responses": {
+          "200": {"description":"Hierarchy", "content":{"application/json":{"schema":{"$ref":"#/components/schemas/BatchStructure"}}}},
+          "404": {"description":"Batch or result file not found"},
+          "409": {"description":"Batch is not readable"}
+        }
+      },
+      "put": {
+        "tags": ["Batch"], "operationId": "updateStructure",
+        "summary": "Edit logical objects and hierarchy using ProArc model constraints",
+        "description": "Submit the ordered structure. Existing objects retain their type, MODS, page indexes and file mappings. Create a non-root logical object with a new canonical UUID, supported type (volume, issue, supplement, chapter, article), parent_id and non-empty title; the server creates validated MODS with manual provenance. Omit a non-root logical object to delete it; retained descendants must have valid parents. Scanned pages and root objects cannot be added or deleted. New/moved links follow the MetaKat subset of ProArc NDK relations. Chapters and articles are leaves. GET returns allowedChildren and canDelete per object. Include the GET revision to reject stale edits with 409. Allowed in GENERATED and EDITING, changing GENERATED to EDITING. Order is independent of physical pageIndex and batch_index.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BatchStructure"}}}},
+        "responses": {
+          "200": {"description":"Saved hierarchy", "content":{"application/json":{"schema":{"$ref":"#/components/schemas/BatchStructure"}}}},
+          "400": {"description":"Invalid JSON, hierarchy or immutable field change"},
+          "404": {"description":"Batch or result file not found"},
+          "409": {"description":"Batch is not editable or the supplied structure revision is stale"}
+        }
+      }
+    },
     "/application": {
       "get": {
         "tags": [
-          "Application"
+          "Aplikace"
         ],
-        "summary": "Get application info",
+        "summary": "Získání informací o aplikaci",
         "operationId": "getApplicationInfo",
         "responses": {
           "200": {
-            "description": "Application info",
+            "description": "Informace o aplikaci.",
             "content": {
               "application/json": {
                 "schema": {
@@ -42,14 +67,14 @@
     "/application/clientConfig": {
       "get": {
         "tags": [
-          "Application"
+          "Aplikace"
         ],
-        "summary": "Get client configuration",
-        "description": "Vrati obsah JSON souboru z konfiguracni property `metacheck.client.configPath`. Relativni cesta se vyhodnocuje vuci appHome, absolutni cesta se pouzije primo.",
+        "summary": "Získání konfigurace klienta",
+        "description": "Vrátí obsah souboru JSON z konfigurační vlastnosti `metacheck.client.configPath`. Relativní cesta se vyhodnocuje vůči appHome, absolutní cesta se použije přímo.",
         "operationId": "getClientConfig",
         "responses": {
           "200": {
-            "description": "Client configuration JSON file content.",
+            "description": "Obsah souboru JSON s konfigurací klienta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -77,14 +102,14 @@
     "/application/valuemap": {
       "get": {
         "tags": [
-          "Application"
+          "Aplikace"
         ],
-        "summary": "Get application value map",
-        "description": "Vrati centralni seznam enumu a aplikacnich hodnot pouzivanych klientem.",
+        "summary": "Získání číselníků aplikace",
+        "description": "Vrátí centrální seznam výčtových a aplikačních hodnot používaných klientem.",
         "operationId": "getValueMap",
         "responses": {
           "200": {
-            "description": "Application value map.",
+            "description": "Číselníky aplikace.",
             "content": {
               "application/json": {
                 "schema": {
@@ -102,9 +127,9 @@
     "/batch": {
       "get": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "List batches",
+        "summary": "Seznam dávek",
         "operationId": "listBatches",
         "parameters": [
           {
@@ -149,7 +174,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Paged batch list.",
+            "description": "Stránkovaný seznam dávek.",
             "content": {
               "application/json": {
                 "schema": {
@@ -165,10 +190,10 @@
       },
       "post": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "Add new batch",
-        "description": "Zapise novy batch do databaze a naplanuje proces pro zpracovani zadane slozky. Hodnota `folder` je relativni cesta od appHome; Windows .lnk zastupci na slozky se pri zpracovani rozbali na cilovou slozku.",
+        "summary": "Vytvoření nové dávky",
+        "description": "Zapíše novou dávku do databáze a naplánuje zpracování zadané složky. Hodnota `folder` je relativní cesta od appHome; zástupci složek Windows (.lnk) se při zpracování převedou na cílovou složku.",
         "operationId": "addNewBatch",
         "requestBody": {
           "required": true,
@@ -191,10 +216,10 @@
         },
         "responses": {
           "202": {
-            "description": "Batch was created and scheduled for processing.",
+            "description": "Dávka byla vytvořena a její zpracování bylo naplánováno.",
             "headers": {
               "Location": {
-                "description": "Relative URL of the created batch.",
+                "description": "Relativní URL vytvořené dávky.",
                 "schema": {
                   "type": "string"
                 }
@@ -226,10 +251,10 @@
       },
       "delete": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "Delete batches",
-        "description": "Smaze batche odpovidajici filtru. Alespon jeden z parametru batchId, state nebo proarcBatchId musi byt zadan.",
+        "summary": "Smazání dávek",
+        "description": "Smaže dávky odpovídající filtru. Musí být zadán alespoň jeden z parametrů batchId, state nebo proarcBatchId.",
         "operationId": "deleteBatches",
         "parameters": [
           {
@@ -244,7 +269,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted batches.",
+            "description": "Smazané dávky.",
             "content": {
               "application/json": {
                 "schema": {
@@ -270,10 +295,10 @@
     "/batch/folder": {
       "get": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "List direct child folders",
-        "description": "Vrati prime podslozky zadaneho rodice relativne od appHome. Nerekurzuje. Symlinky, junctiony a Windows .lnk zastupci na slozky se chovaji jako slozky.",
+        "summary": "Seznam přímých podsložek",
+        "description": "Vrátí přímé podsložky zadané nadřazené složky relativně od appHome. Neprochází další úrovně podsložek. Symbolické odkazy, spojovací body (junction) a zástupci složek Windows (.lnk) se chovají jako složky.",
         "operationId": "listFolder",
         "parameters": [
           {
@@ -284,12 +309,12 @@
               "type": "string",
               "default": ""
             },
-            "description": "Relativni cesta rodice od appHome."
+            "description": "Relativní cesta nadřazené složky od appHome."
           }
         ],
         "responses": {
           "200": {
-            "description": "Direct child folders.",
+            "description": "Přímé podsložky.",
             "content": {
               "application/json": {
                 "schema": {
@@ -324,14 +349,14 @@
     "/batch/engines": {
       "get": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "List MetaKat engines",
-        "description": "Vrati aktivni MetaKat enginy dostupne pro vyber pri zakladani davky.",
+        "summary": "Seznam výpočetních modulů MetaKatu",
+        "description": "Vrátí aktivní výpočetní moduly MetaKatu dostupné pro výběr při zakládání dávky.",
         "operationId": "listEngines",
         "responses": {
           "200": {
-            "description": "Available MetaKat engines.",
+            "description": "Dostupné výpočetní moduly MetaKatu.",
             "content": {
               "application/json": {
                 "schema": {
@@ -352,10 +377,10 @@
     "/batch/{batchId}/stop": {
       "post": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "Stop batch",
-        "description": "Zastavi batch ve stavu PLANNED nebo GENERATING. Cekajici proces se zrusi; bezici proces ukonci zpracovani pri nejblizsi kontrole stop pozadavku.",
+        "summary": "Zastavení dávky",
+        "description": "Zastaví dávku ve stavu PLANNED nebo GENERATING. Čekající proces se zruší; běžící proces ukončí zpracování při nejbližší kontrole požadavku na zastavení.",
         "operationId": "stopBatch",
         "parameters": [
           {
@@ -364,7 +389,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Stopped batch.",
+            "description": "Zastavená dávka.",
             "content": {
               "application/json": {
                 "schema": {
@@ -393,11 +418,11 @@
     "/batch/{batchId}/restart": {
       "post": {
         "tags": [
-          "Batch"
+          "Dávky"
         ],
-        "summary": "Restart batch",
-        "description": "Znovu naplanuje batch ve stavu STOPPED nebo FAILED. Zpracovani zacina od zacatku nad stejnou slozkou.",
+        "summary": "Opětovné spuštění dávky",
         "operationId": "restartBatch",
+        "description": "Retries a FAILED or STOPPED batch using its persisted processingStep and metakatJobId. An interrupted upload starts a new job and uploads all metadata, images and ALTO again. WAITING resumes polling; DOWNLOADING only downloads the existing job result; IMPORTING reuses the fully downloaded ZIP. Terminal failed/cancelled MetaKat jobs require a fresh upload on the next retry. A missing local ZIP falls back to download. Legacy batches without a checkpoint restart from preparation. Checkpoints survive application restarts. Completed/edited batches cannot be restarted.",
         "parameters": [
           {
             "$ref": "#/components/parameters/BatchIdPath"
@@ -405,10 +430,10 @@
         ],
         "responses": {
           "202": {
-            "description": "Batch was restarted and scheduled for processing.",
+            "description": "Dávka byla znovu spuštěna a její zpracování bylo naplánováno.",
             "headers": {
               "Location": {
-                "description": "Relative URL of the restarted batch.",
+                "description": "Relativní URL znovu spuštěné dávky.",
                 "schema": {
                   "type": "string"
                 }
@@ -445,10 +470,10 @@
     "/object": {
       "get": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "List objects from batch metakat.json",
-        "description": "Vrati seznam objektu ve tvaru uuid/model pro batch ve stavu GENERATED, EDITING nebo EDITED. Soubor metakat.json se nacita ze slozky batche relativni od appHome.",
+        "summary": "Seznam objektů ze souboru metakat.json dávky",
+        "description": "Vrátí seznam objektů s identifikátorem uuid a modelem pro dávku ve stavu GENERATED, EDITING nebo EDITED. Soubor metakat.json se načítá ze složky dávky relativní od appHome.",
         "operationId": "listObjects",
         "parameters": [
           {
@@ -457,7 +482,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Objects found in metakat.json.",
+            "description": "Objekty nalezené v souboru metakat.json.",
             "content": {
               "application/json": {
                 "schema": {
@@ -485,10 +510,10 @@
       },
       "post": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "Mark batch object editing as done",
-        "description": "Po validaci batche prejmenuje `metakat.json` ve slozce batche na `metakat_edited.json`, nastavi batch do stavu EDITED a vrati potvrzujici hlaseni. Batch musi byt ve stavu GENERATED nebo EDITING.",
+        "summary": "Dokončení úprav objektů dávky",
+        "description": "Po ověření dávky přejmenuje `metakat.json` ve složce dávky na `metakat_edited.json`, nastaví dávku do stavu EDITED a vrátí potvrzující zprávu. Dávka musí být ve stavu GENERATED nebo EDITING.",
         "operationId": "markAsDone",
         "requestBody": {
           "required": true,
@@ -502,7 +527,7 @@
         },
         "responses": {
           "200": {
-            "description": "Batch was marked as done.",
+            "description": "Úpravy dávky byly označeny jako dokončené.",
             "content": {
               "application/json": {
                 "schema": {
@@ -529,10 +554,10 @@
     "/object/metadata": {
       "get": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "Get object metadata from batch metakat.json",
-        "description": "Vrati metadata objektu podle pid. Seznam vracenych poli se ridi modelem objektu a konfiguraci required elementu pro dany model. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "summary": "Získání metadat objektu ze souboru metakat.json dávky",
+        "description": "Vrátí uuid, model a kompletní MODS XML objektu podle pid včetně všech rozšíření mods:extension. Chybějící MODS má hodnotu null. Dávka musí být ve stavu GENERATED, EDITING nebo EDITED.",
         "operationId": "getObjectMetadata",
         "parameters": [
           {
@@ -544,7 +569,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Object metadata found in metakat.json.",
+            "description": "Metadata objektu nalezená v souboru metakat.json.",
             "content": {
               "application/json": {
                 "schema": {
@@ -569,10 +594,10 @@
       },
       "post": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "Update object metadata in batch metakat.json",
-        "description": "Zapise uzivatelske override z `metadata.elementsInfoResponse` do elementu s danym pid v metakat.json. `edited=true` zapisuje `editedValue`, ktere musi byt null nebo retezec s delkou alespon 1. `edited=false` existujici override nemeni; jednou zapsany override se nevraci ke generovane hodnote. Hodnoty se ukladaji do objektu `editedByMetacheck`. Batch musi byt ve stavu GENERATED nebo EDITING.",
+        "summary": "Úprava metadat objektu v souboru metakat.json dávky",
+        "description": "Přijme kompletní MODS XML v metadata.mods a ověří jej podle schématu MODS 3.8. Pro změněné hodnoty vytvoří události annotate s časem v UTC a zdrojem annotationTool; aktualizuje selectedEvent a zachová uloženou historii metakatProvenance. Pro nezměněné hodnoty nové události nevytváří. Vrátí uložené XML s doplněnými anotacemi. Při neplatném MODS vrátí stav 400 bez uložení změn. Dávka musí být ve stavu GENERATED nebo EDITING.",
         "operationId": "updateObjectMetadata",
         "requestBody": {
           "required": true,
@@ -586,7 +611,7 @@
         },
         "responses": {
           "200": {
-            "description": "Updated object metadata.",
+            "description": "Upravená metadata objektu.",
             "content": {
               "application/json": {
                 "schema": {
@@ -613,10 +638,10 @@
     "/object/metadata/bulk": {
       "post": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "Update metadata for multiple objects in batch metakat.json",
-        "description": "Validates all requested metadata overrides and writes them to metakat.json in one operation. Each selected object has its own explicit MetadataResponse payload. The batch must be in GENERATED or EDITING state.",
+        "summary": "Hromadná úprava metadat objektů v souboru metakat.json dávky",
+        "description": "Upraví uložené MODS více objektů jako jeden celek. Odešlete batchId, opakované formulářové parametry pid, field a value; XML není potřeba posílat. Příklad: batchId=1\u0026pid=prvni\u0026pid=druhy\u0026field=pageIndex\u0026value=7. Alternativně lze v updates poslat pole JSON s metadaty jednotlivých objektů (kompletní mods nebo původní formát úprav polí elementsInfoResponse). Obě varianty nelze kombinovat. Výslovné nastavení pole vytvoří událost annotate i při potvrzení aktuální hodnoty. Chybějící elementy MODS a záznamy assertion se vytvoří, historie existujících záznamů assertion se zachová a nastaví se target, property, index a selectedEvent. Události obsahují field, eventDateTime v UTC, observedValue a zdroj annotationTool. Všechny výsledné MODS se ověřují podle schématu MODS 3.8. Pokud je některý objekt, pole nebo hodnota neplatná, žádná změna se neuloží. Dávka musí být ve stavu GENERATED nebo EDITING.",
         "operationId": "updateObjectMetadataBulk",
         "requestBody": {
           "required": true,
@@ -630,7 +655,7 @@
         },
         "responses": {
           "200": {
-            "description": "Updated object metadata in request order.",
+            "description": "Upravená metadata objektů v pořadí požadavku.",
             "content": {
               "application/json": {
                 "schema": {
@@ -660,10 +685,10 @@
     "/object/alto": {
       "get": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "Get object ALTO XML from batch folder",
-        "description": "Vrati obsah ALTO XML souboru pro objekt podle pid. Soubor se dohleda pres metakat.json, page_to_image_mapping a koncovky file.imageExtension/file.altoExtension z konfigurace. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "summary": "Získání ALTO XML objektu ze složky dávky",
+        "description": "Vrátí obsah souboru ALTO XML pro objekt podle pid. Soubor se dohledá pomocí metakat.json, page_to_image_mapping a přípon file.imageExtension/file.altoExtension z konfigurace. Dávka musí být ve stavu GENERATED, EDITING nebo EDITED.",
         "operationId": "getObjectAlto",
         "parameters": [
           {
@@ -675,7 +700,7 @@
         ],
         "responses": {
           "200": {
-            "description": "ALTO XML file content.",
+            "description": "Obsah souboru ALTO XML.",
             "content": {
               "application/xml": {
                 "schema": {
@@ -702,10 +727,10 @@
     "/object/image": {
       "get": {
         "tags": [
-          "Object"
+          "Objekty"
         ],
-        "summary": "Get object image from batch folder",
-        "description": "Vrati obrazek pro objekt podle pid. Nazev souboru se dohleda pres metakat.json a page_to_image_mapping. Parametr typ urcuje verzi obrazku: original, preview nebo thumbnail. Pro preview/thumbnail se zmeni koncovka podle file.previewExtension/file.thumbnailExtension z konfigurace. Pokud je ProArc pripojeny, soubor se hleda v import slozce ProArcu uvnitr batch slozky; jinak primo v batch slozce. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED.",
+        "summary": "Získání obrázku objektu ze složky dávky",
+        "description": "Vrátí obrázek pro objekt podle pid. Název souboru se dohledá pomocí metakat.json a page_to_image_mapping. Parametr typ určuje verzi obrázku: original, preview nebo thumbnail. Pro preview/thumbnail se změní přípona podle file.previewExtension/file.thumbnailExtension z konfigurace. Pokud je ProArc připojený, soubor se hledá v importní složce ProArcu uvnitř složky dávky; jinak přímo ve složce dávky. Dávka musí být ve stavu GENERATED, EDITING nebo EDITED.",
         "operationId": "getObjectImage",
         "parameters": [
           {
@@ -720,7 +745,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Object image file content.",
+            "description": "Obsah souboru s obrázkem objektu.",
             "content": {
               "image/jpeg": {
                 "schema": {
@@ -792,7 +817,7 @@
           "type": "integer",
           "format": "int32"
         },
-        "description": "ID batche. Batch musi byt ve stavu GENERATED, EDITING nebo EDITED."
+        "description": "ID dávky. Dávka musí být ve stavu GENERATED, EDITING nebo EDITED."
       },
       "ObjectPid": {
         "name": "pid",
@@ -802,7 +827,7 @@
           "type": "string",
           "format": "uuid"
         },
-        "description": "PID objektu z metakat.json, bez prefixu uuid:."
+        "description": "PID objektu ze souboru metakat.json bez prefixu uuid:."
       },
       "ObjectImageType": {
         "name": "typ",
@@ -817,7 +842,7 @@
             "thumbnail"
           ]
         },
-        "description": "Verze obrazku. Bez parametru se vraci originalni obrazek."
+        "description": "Verze obrázku. Bez parametru se vrací původní obrázek."
       },
       "ObjectUuid": {
         "name": "uuid",
@@ -827,7 +852,7 @@
           "type": "string",
           "format": "uuid"
         },
-        "description": "UUID objektu z metakat.json."
+        "description": "UUID objektu ze souboru metakat.json."
       },
       "BatchIds": {
         "name": "batchId",
@@ -842,7 +867,7 @@
             "format": "int32"
           }
         },
-        "description": "Opakovatelny query parametr, napriklad ?batchId=1&batchId=2."
+        "description": "Opakovatelný parametr v URL, například ?batchId=1\u0026batchId=2."
       },
       "BatchState": {
         "name": "state",
@@ -864,7 +889,7 @@
             "$ref": "#/components/schemas/BatchState"
           }
         },
-        "description": "Opakovatelny query parametr, napriklad ?state=PLANNED&state=FAILED."
+        "description": "Opakovatelný parametr v URL, například ?state=PLANNED\u0026state=FAILED."
       },
       "BatchFolder": {
         "name": "folder",
@@ -898,7 +923,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+        "description": "Datum a čas ve formátu yyyy-MM-dd HH:mm:ss nebo v místním formátu data a času podle ISO (ISO local date-time)."
       },
       "CreateDateTo": {
         "name": "createDateTo",
@@ -907,7 +932,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+        "description": "Datum a čas ve formátu yyyy-MM-dd HH:mm:ss nebo v místním formátu data a času podle ISO (ISO local date-time)."
       },
       "UpdateDateFrom": {
         "name": "updateDateFrom",
@@ -916,7 +941,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+        "description": "Datum a čas ve formátu yyyy-MM-dd HH:mm:ss nebo v místním formátu data a času podle ISO (ISO local date-time)."
       },
       "UpdateDateTo": {
         "name": "updateDateTo",
@@ -925,7 +950,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Timestamp ve formatu yyyy-MM-dd HH:mm:ss nebo ISO local date-time."
+        "description": "Datum a čas ve formátu yyyy-MM-dd HH:mm:ss nebo v místním formátu data a času podle ISO (ISO local date-time)."
       },
       "StartRow": {
         "name": "_startRow",
@@ -957,7 +982,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "Nazev bean property pro razeni, napriklad id, createDate nebo updateDate."
+        "description": "Název vlastnosti objektu pro řazení, například id, createDate nebo updateDate."
       },
       "SortOrder": {
         "name": "_sort",
@@ -973,6 +998,29 @@
       }
     },
     "schemas": {
+      "BatchStructure": {
+        "type":"object", "required":["elements"], "additionalProperties":false,
+        "properties":{
+          "revision":{"type":"string","description":"GET revision; include when saving to detect concurrent tree changes."},
+          "elements":{"type":"array","items":{
+            "type":"object","required":["id","parent_id"],"additionalProperties":false,
+            "properties":{
+              "id":{"type":"string","minLength":1},
+              "parent_id":{"type":["string","null"],"minLength":1},
+              "type":{"type":"string"},
+              "title":{"type":"string","minLength":1,"description":"Required only for new logical objects. Existing titles are edited via MODS metadata."},
+              "hierarchy":{"type":["string","null"]},
+              "allowedChildren":{"type":"array","items":{"type":"string"},"description":"Read-only allowed child types from ProArc NDK rules. Page is movable but cannot be created."},
+              "canDelete":{"type":"boolean","description":"Read-only; false for pages and roots. Children must remain attached to valid parents."},
+              "pageIndex":{"type":["integer","null"]},
+              "batch_index":{"type":["integer","null"]},
+              "pageIndexStart":{"type":["integer","null"]},
+              "pageIndexEnd":{"type":["integer","null"]},
+              "page_id":{"type":["string","null"]}
+            }
+          }}
+        }
+      },
       "AddBatchForm": {
         "type": "object",
         "additionalProperties": false,
@@ -983,14 +1031,14 @@
           "folder": {
             "type": "string",
             "minLength": 1,
-            "description": "Relativni cesta slozky batche od appHome. Proces odmita cesty mimo appHome; Windows .lnk zastupci na slozky jsou podporovane."
+            "description": "Relativní cesta složky dávky od appHome. Proces odmítá cesty mimo appHome; zástupci složek Windows (.lnk) jsou podporováni."
           },
           "engine": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Optional MetaKat engine selected by the client. The value is currently accepted but not used during processing."
+            "description": "Volitelný výpočetní modul MetaKatu vybraný klientem. Hodnota se nyní přijímá, ale při zpracování se nepoužívá."
           },
           "proarcBatchId": {
             "type": [
@@ -998,7 +1046,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Optional ProArc batch identifier."
+            "description": "Volitelný identifikátor dávky v ProArcu."
           }
         }
       },
@@ -1063,7 +1111,7 @@
               "string",
               "null"
             ],
-            "description": "Current Metacheck database schema version."
+            "description": "Aktuální verze databázového schématu Metachecku."
           },
           "status": {
             "type": [
@@ -1084,7 +1132,7 @@
                 "type": "string"
               }
             },
-            "description": "Map of reusable value lists, for example batchState, elementInfoType, pageType, side and genre."
+            "description": "Mapa opakovaně použitelných číselníků, například batchState, elementInfoType, pageType, side a genre."
           },
           "elementsByModel": {
             "type": "object",
@@ -1094,13 +1142,15 @@
                 "type": "string"
               }
             },
-            "description": "Configured metadata fields by Metakat object model."
+            "description": "Nakonfigurovaná pole metadat podle modelu objektu MetaKatu."
           }
         }
       },
       "Batch": {
         "type": "object",
         "properties": {
+            "metakatJobId": {"type":["string","null"],"description":"Persisted MetaKat job used when retrying polling or download. A failed upload creates a fresh job."},
+            "processingStep": {"type":["string","null"],"enum":[null,"PREPARING","UPLOADING","WAITING","DOWNLOADING","IMPORTING","COMPLETED"],"description":"Persisted current/next processing step. Retry resumes this step. Missing on legacy batches, which restart from preparation."},
           "batchId": {
             "type": [
               "integer",
@@ -1189,7 +1239,7 @@
           },
           "model": {
             "type": "string",
-            "description": "Model objektu z metakat.json."
+            "description": "Model objektu ze souboru metakat.json."
           },
           "percentage": {
             "type": [
@@ -1197,39 +1247,71 @@
               "null"
             ],
             "format": "double",
-            "description": "Nejnizsi confidence hodnota z povinnych poli objektu podle modelu. Null znamena neexistujici povinnou hodnotu, 1.5 generovanou hodnotu bez confidence a 2 rucne editovane hodnoty. Confidence z MetaKatu zustava v rozsahu 0 az 1 vcetne."
+              "description": "Nejnižší platná míra jistoty confidence (0 až 1) z vybraných událostí extract/classify v záznamech assertion rozšíření MODS metakatProvenance. Akce annotate, import a neznámé akce do skóre nepřispívají. Rozhodující je selectedEvent; pouze pokud chybí, použije se poslední událost s nejvyšší prioritou v pořadí annotate, extract/classify, import, neznámá akce. Neplatný výslovný odkaz se vyhodnotí jako neznámý původ. Hodnota null znamená, že automatické skóre není dostupné. Původní confidence z JSON a editedByMetacheck se nepoužívají."
+            },
+            "provenanceCounts": {
+              "type": "object",
+              "additionalProperties": {"type": "integer", "minimum": 0},
+              "description": "Počty záznamů assertion podle vybrané akce: annotate, extract, classify, import nebo unknown. Chybějící či nerozpoznané akce a neplatné odkazy na vybranou událost patří do unknown. U záznamů assertion bez selectedEvent se použije stejné náhradní pravidlo jako u percentage. Prázdný objekt znamená, že nejsou dostupné žádné záznamy assertion o původu hodnot; neznamená ruční ověření."
           },
           "elementsInfoResponse": {
             "type": "array",
-            "description": "Zjednodusena metadata objektu pro seznam objektu. Hodnota je editedValue, pokud existuje, jinak originalValue.",
+            "description": "Metadata z vloženého MODS pro seznam objektů. Model page obsahuje uuid, pageIndex, pageNumber, pageType, side a genre. Ostatní modely obsahují pouze title z titleInfo/title. Chybějící hodnoty jsou null.",
             "items": {
               "$ref": "#/components/schemas/ObjectElementInfo"
             }
           }
         }
       },
-      "MetadataResponse": {
+      "SourceEvidence": {
+          "type": "object",
+          "required": ["eventId", "pageId", "x", "y", "width", "height"],
+          "description": "Evidence of an AI extract/classify event. Coordinates are fractions of the original image with top-left origin and xywh format, so clients can scale them to previews. All four coordinates are null when only the source page is known. Join eventId to the selected MODS provenance event for the exact field occurrence. Historical AI events may also be present; manual annotations have no evidence of their own.",
+          "properties": {
+            "eventId": {"type":"string"}, "pageId": {"type":"string"},
+            "x": {"type":["number","null"],"minimum":0,"maximum":1},
+            "y": {"type":["number","null"],"minimum":0,"maximum":1},
+            "width": {"type":["number","null"],"minimum":0,"maximum":1},
+            "height": {"type":["number","null"],"minimum":0,"maximum":1}
+          }
+        },
+        "MetadataResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "uuid",
-          "model",
-          "elementsInfoResponse"
-        ],
+        "required": ["uuid", "model", "mods", "evidence"],
         "properties": {
+            "evidence": {"type":"array","items":{"$ref":"#/components/schemas/SourceEvidence"}},
           "uuid": {
             "type": "string",
             "description": "UUID objektu bez prefixu uuid:."
           },
           "model": {
             "type": "string",
-            "description": "Model objektu z metakat.json."
+            "description": "Model objektu ze souboru metakat.json."
           },
-          "elementsInfoResponse": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ElementInfo"
-            }
+          "mods": {
+            "type": ["string", "null"],
+            "description": "Kompletní MODS XML včetně všech rozšíření mods:extension, převzaté beze změny z element.mods. Hodnota null znamená, že objekt nemá vložený MODS."
+          }
+        }
+      },
+      "MetadataUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mods"],
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Volitelné UUID z odpovědi; cílový objekt určuje parametr pid."
+          },
+          "model": {
+            "type": "string",
+            "description": "Volitelný model z odpovědi; zápisem se model objektu nemění."
+          },
+          "mods": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Kompletní upravený MODS XML s kořenem mods ve jmenném prostoru http://www.loc.gov/mods/v3, platný podle schématu MODS 3.8. Server zachová uloženou historii metakatProvenance, přidá události annotate pro změněné hodnoty, aktualizuje selectedEvent a v případě potřeby přiřadí ID kontejnerům. Pro nezměněné hodnoty nové události nevytváří. Uložené XML s doplněnými anotacemi vrátí v odpovědi."
           }
         }
       },
@@ -1245,20 +1327,20 @@
           "batchId": {
             "type": "integer",
             "format": "int32",
-            "description": "ID batche. Batch musi byt ve stavu GENERATED nebo EDITING."
+            "description": "ID dávky. Dávka musí být ve stavu GENERATED nebo EDITING."
           },
           "pid": {
             "type": "string",
             "format": "uuid",
-            "description": "PID objektu z metakat.json, bez prefixu uuid:."
+            "description": "PID objektu ze souboru metakat.json bez prefixu uuid:."
           },
           "metadata": {
             "type": "string",
             "contentMediaType": "application/json",
             "contentSchema": {
-              "$ref": "#/components/schemas/MetadataResponse"
+              "$ref": "#/components/schemas/MetadataUpdate"
             },
-            "description": "Serializovany MetadataResponse. Pro zapis se pouziva `elementsInfoResponse[].field`, `elementsInfoResponse[].edited` a `elementsInfoResponse[].editedValue`."
+            "description": "Serializovaný objekt MetadataUpdate s povinným polem mods obsahujícím kompletní upravený MODS XML."
           }
         }
       },
@@ -1273,26 +1355,63 @@
           "pid": {
             "type": "string",
             "format": "uuid",
-            "description": "PID of an object from metakat.json without the uuid: prefix."
+            "description": "PID objektu ze souboru metakat.json bez prefixu uuid:."
           },
           "metadata": {
-            "$ref": "#/components/schemas/MetadataResponse"
+            "oneOf": [
+              {"$ref": "#/components/schemas/MetadataUpdate"},
+              {"$ref": "#/components/schemas/MetadataFieldChanges"}
+            ]
           }
         }
+      },
+      "MetadataFieldChanges": {
+        "type": "object",
+        "required": ["elementsInfoResponse"],
+        "properties": {
+          "elementsInfoResponse": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["field"],
+              "properties": {
+                "field": {"$ref": "#/components/schemas/BulkMetadataField"},
+                "edited": {"type": "boolean", "description": "Hodnota false toto pole přeskočí. Pokud je zadáno editedValue, výchozí hodnota je true."},
+                "editedValue": {"type": "string", "minLength": 1, "description": "Povinná hodnota, která nesmí být prázdná ani obsahovat pouze bílé znaky, pokud je edited rovno true."}
+              }
+            }
+          }
+        }
+      },
+      "BulkMetadataField": {
+        "type": "string",
+        "enum": ["pageIndex", "pageNumber", "pageType", "side", "genre", "title", "subTitle", "partName", "partNumber"],
+        "description": "Pole stránky lze měnit pouze u objektů modelu page. Hodnota pageIndex musí být kladné celé číslo. Pole názvu upravují první přímý kontejner titleInfo."
       },
       "BulkMetadataUpdateForm": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "batchId",
-          "updates"
+        "required": ["batchId"],
+        "oneOf": [
+          {"required": ["pid", "field", "value"], "not": {"required": ["updates"]}},
+          {"required": ["updates"], "not": {"anyOf": [{"required": ["pid"]}, {"required": ["field"]}, {"required": ["value"]}]}}
         ],
         "properties": {
           "batchId": {
             "type": "integer",
             "format": "int32",
-            "description": "Batch ID. The batch must be in GENERATED or EDITING state."
+            "description": "ID dávky. Dávka musí být ve stavu GENERATED nebo EDITING."
           },
+          "pid": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1},
+            "description": "Opakované formulářové parametry pid. Hodnoty mohou mít prefix uuid:. Po odstranění prefixu musí být PIDy jedinečné."
+          },
+          "field": {"$ref": "#/components/schemas/BulkMetadataField"},
+          "value": {"type": "string", "minLength": 1, "description": "Hodnota přiřazená všem vybraným objektům; nesmí být prázdná ani obsahovat pouze bílé znaky."},
           "updates": {
             "type": "string",
             "contentMediaType": "application/json",
@@ -1303,7 +1422,7 @@
                 "$ref": "#/components/schemas/BulkMetadataUpdate"
               }
             },
-            "description": "Serialized non-empty array of per-object metadata updates. PIDs must be unique."
+            "description": "Serializované neprázdné pole úprav metadat jednotlivých objektů. PIDy musí být jedinečné."
           }
         }
       },
@@ -1317,7 +1436,7 @@
           "batchId": {
             "type": "integer",
             "format": "int32",
-            "description": "ID batche. Batch musi byt ve stavu GENERATED nebo EDITING."
+            "description": "ID dávky. Dávka musí být ve stavu GENERATED nebo EDITING."
           }
         }
       },
@@ -1345,18 +1464,18 @@
               "string",
               "null"
             ],
-            "description": "Hodnota pole z metakat.json."
+            "description": "Hodnota pole ze souboru metakat.json."
           },
           "edited": {
             "type": "boolean",
-            "description": "True, pokud uzivatel nastavil override. False pri zapisu existujici override nemeni."
+            "description": "Hodnota true znamená, že uživatel nastavil vlastní hodnotu. Hodnota false při zápisu existující vlastní hodnotu nemění."
           },
           "editedValue": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Upravena hodnota. Pri edited=true musi byt null nebo retezec s delkou alespon 1.",
+            "description": "Upravená hodnota. Při edited=true musí být null nebo řetězec s délkou alespoň 1.",
             "minLength": 1
           },
           "percentage": {
@@ -1364,7 +1483,7 @@
               "string",
               "null"
             ],
-            "description": "Confidence hodnota z metakat.json, pokud je u pole dostupna."
+            "description": "Míra jistoty confidence ze souboru metakat.json, pokud je u pole dostupná."
           }
         }
       },
@@ -1383,7 +1502,7 @@
               "string",
               "null"
             ],
-            "description": "Upravena hodnota pole, pokud existuje, jinak puvodni hodnota pole z metakat.json."
+            "description": "Upravená hodnota pole, pokud existuje, jinak původní hodnota pole ze souboru metakat.json."
           }
         }
       },
@@ -1464,17 +1583,17 @@
           "status": {
             "type": "integer",
             "format": "int32",
-            "description": "HTTP status code.",
+            "description": "Stavový kód HTTP.",
             "example": 400
           },
           "code": {
             "type": "string",
-            "description": "Stable application error code. For plain WebApplicationException this is the JAX-RS response status name.",
+            "description": "Stálý aplikační kód chyby. U běžné výjimky WebApplicationException jde o název stavu odpovědi JAX-RS.",
             "example": "BAD_REQUEST"
           },
           "message": {
             "type": "string",
-            "description": "Human-readable error message.",
+            "description": "Srozumitelná chybová zpráva.",
             "example": "Missing required query parameter: batchId"
           },
           "path": {
@@ -1482,18 +1601,18 @@
               "string",
               "null"
             ],
-            "description": "REST request path relative to the Jersey application.",
+            "description": "Cesta požadavku REST relativně k aplikaci Jersey.",
             "example": "v1/object"
           },
           "timestamp": {
             "type": "string",
             "format": "date-time",
-            "description": "Time when the error response was created."
+            "description": "Čas vytvoření chybové odpovědi."
           },
           "details": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Optional structured details specific to the error.",
+            "description": "Volitelné strukturované podrobnosti konkrétní chyby.",
             "example": {
               "batchId": 10
             }
@@ -1503,7 +1622,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "Invalid request.",
+        "description": "Neplatný požadavek.",
         "content": {
           "application/json": {
             "schema": {
@@ -1513,7 +1632,7 @@
         }
       },
       "NotFound": {
-        "description": "Resource not found.",
+        "description": "Požadovaný zdroj nebyl nalezen.",
         "content": {
           "application/json": {
             "schema": {
@@ -1523,7 +1642,7 @@
         }
       },
       "Forbidden": {
-        "description": "Access to the requested resource is forbidden.",
+        "description": "Přístup k požadovanému zdroji je zakázán.",
         "content": {
           "application/json": {
             "schema": {
@@ -1533,7 +1652,7 @@
         }
       },
       "Conflict": {
-        "description": "Resource is not in a state that allows this operation.",
+        "description": "Stav zdroje neumožňuje provést tuto operaci.",
         "content": {
           "application/json": {
             "schema": {
@@ -1543,7 +1662,7 @@
         }
       },
       "ServiceUnavailable": {
-        "description": "Application is not ready or process scheduling failed.",
+        "description": "Aplikace není připravena nebo se nepodařilo naplánovat zpracování.",
         "content": {
           "application/json": {
             "schema": {
@@ -1553,7 +1672,7 @@
         }
       },
       "InternalServerError": {
-        "description": "Unexpected server error.",
+        "description": "Neočekávaná chyba serveru.",
         "content": {
           "application/json": {
             "schema": {
@@ -1566,13 +1685,13 @@
   },
   "tags": [
     {
-      "name": "Application"
+      "name": "Aplikace"
     },
     {
-      "name": "Batch"
+      "name": "Dávky"
     },
     {
-      "name": "Object"
+      "name": "Objekty"
     }
   ]
 }

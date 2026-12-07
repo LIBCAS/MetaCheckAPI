@@ -84,7 +84,7 @@ public class MetacheckDatabaseV2 extends DBDatabase {
         try {
             schema.open(conf.getDriver(), conn);
             upgradeDdl(schema, conn);
-            int schemaVersion = schema.initVersion(conn);
+            int schemaVersion = schema.initVersion(conn, 3);
             conn.commit();
             return schemaVersion;
         } finally {

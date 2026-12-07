@@ -19,7 +19,7 @@ public class MetacheckDatabase extends DBDatabase {
 
     private static final long serialVersionUID = 1L;
 
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     public final VersionTable tableVersion = new VersionTable(this);
     public final BatchTable tableBatch = new BatchTable(this);
@@ -53,6 +53,8 @@ public class MetacheckDatabase extends DBDatabase {
         public final DBTableColumn path;
         public final DBTableColumn proarcBatchId;
         public final DBTableColumn engine;
+        public final DBTableColumn metakatJobId;
+        public final DBTableColumn processingStep;
 
         public BatchTable(DBDatabase db) {
             super("METACHECK_BATCH", db);
@@ -64,6 +66,8 @@ public class MetacheckDatabase extends DBDatabase {
             path = addColumn("PATH", DataType.TEXT, 2000, false);
             proarcBatchId = addColumn("PROARC_BATCH_ID", DataType.INTEGER, 0, false);
             engine = addColumn("ENGINE", DataType.TEXT, 50, false);
+            metakatJobId = addColumn("METAKAT_JOB_ID", DataType.TEXT, 200, false);
+            processingStep = addColumn("PROCESSING_STEP", DataType.TEXT, 30, false);
             setPrimaryKey(id);
         }
     }
@@ -80,6 +84,7 @@ public class MetacheckDatabase extends DBDatabase {
             }
             if (schemaVersion > 0) {
                 schemaVersion = MetacheckDatabaseV2.upgradeToVersion3(schemaVersion, this, conn, conf);
+                schemaVersion = MetacheckDatabaseV3.upgradeToVersion4(schemaVersion, this, conn);
                 if (schemaVersion != VERSION) {
                     throw new SQLException("Failed to upgrade Metacheck schema to version " + VERSION + ".");
                 }
@@ -127,11 +132,15 @@ public class MetacheckDatabase extends DBDatabase {
     }
 
     int initVersion(Connection conn) {
+        return initVersion(conn, VERSION);
+    }
+
+    int initVersion(Connection conn, int version) {
         DBRecord dbRecord = new DBRecord();
         dbRecord.create(tableVersion);
-        dbRecord.setValue(tableVersion.version, VERSION);
+        dbRecord.setValue(tableVersion.version, version);
         dbRecord.setValue(tableVersion.datum, new java.sql.Timestamp(System.currentTimeMillis()));
         dbRecord.update(conn);
-        return VERSION;
+        return version;
     }
 }

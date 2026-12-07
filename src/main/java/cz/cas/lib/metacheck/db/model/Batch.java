@@ -25,6 +25,17 @@ public class Batch {
     public String engine = null;
     public String path = null;
     public String log = null;
+    public String metakatJobId;
+    public ProcessingStep processingStep;
+
+    public String getMetakatJobId() { return metakatJobId; }
+    public void setMetakatJobId(String value) { metakatJobId = value; }
+    public ProcessingStep getProcessingStep() { return processingStep; }
+    public void setProcessingStep(ProcessingStep value) { processingStep = value; }
+
+    public enum ProcessingStep {
+        PREPARING, UPLOADING, WAITING, DOWNLOADING, IMPORTING, COMPLETED
+    }
 
     public Integer getId() {
         return id;

@@ -2,11 +2,13 @@ package cz.cas.lib.metacheck.server.rest.dto;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class ObjectInfoResponse {
     public String uuid;
     public String model;
     public Double percentage;
+    public Map<String, Integer> provenanceCounts = Map.of();
     public List<ObjectElementInfoResponse> elementsInfoResponse = new ArrayList<>();
 
     public ObjectInfoResponse() {
