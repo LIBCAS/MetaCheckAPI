@@ -227,11 +227,22 @@ class JWTUtilsTest {
     }
 
     @Test
-    void applicationInfoIsPublicButOtherResourcesAndMethodsRequireAuthentication() throws Exception {
+    void applicationInfoAndEngineListArePublicButOtherResourcesAndMethodsRequireAuthentication() throws Exception {
+        config.setProperty("proarc.connected", "true");
+        MetacheckConfigurationFactory.getInstance().setDefaultInstance(configuration());
         KeycloakAuthFilter filter = new KeycloakAuthFilter();
         assertEquals(200, filterRequest(filter, "/rest/v1/application", List.of()));
         assertEquals(200, filterRequest(filter, "/rest/v1/application/", List.of()));
         assertEquals(200, filterRequest(filter, "/rest/v1/application", List.of(), "HEAD"));
+        assertEquals(200, filterRequest(filter, "/rest/v1/batch/engines", List.of()));
+        assertEquals(200, filterRequest(filter, "/rest/v1/batch/engines/", List.of()));
+        assertEquals(200, filterRequest(filter, "/rest/v1/batch/engines", List.of(), "HEAD"));
+        assertEquals(200, filterRequest(filter, "/rest/v1/batch/engines/", List.of(), "HEAD"));
+        for (String method : List.of("POST", "PUT", "PATCH", "DELETE")) {
+            assertEquals(401, filterRequest(filter, "/rest/v1/batch/engines", List.of(), method));
+        }
+        assertEquals(401, filterRequest(filter, "/rest/v1/batch/engines/private", List.of()));
+        assertEquals(401, filterRequest(filter, "/rest/v1/batch/enginesOther", List.of()));
         assertEquals(401, filterRequest(filter, "/rest/v1/application", List.of(), "POST"));
         assertEquals(401, filterRequest(filter, "/rest/v1/application/clientConfig", List.of()));
         assertEquals(401, filterRequest(filter, "/rest/v1/application/valuemap", List.of()));
@@ -239,6 +250,50 @@ class JWTUtilsTest {
         assertEquals(401, filterRequest(filter, "/isLogged", List.of()));
         assertEquals(0, primary.keyRequests.get());
         assertEquals(0, primary.userinfoRequests.get());
+    }
+
+    @Test
+    void batchCreationIsPublicButOtherBatchOperationsRequireAuthentication() throws Exception {
+        config.setProperty("proarc.connected", "true");
+        MetacheckConfigurationFactory.getInstance().setDefaultInstance(configuration());
+        KeycloakAuthFilter filter = new KeycloakAuthFilter();
+        for (String path : List.of("/rest/v1/batch", "/rest/v1/batch/")) {
+            assertEquals(200, filterRequest(filter, path, List.of(), "POST"));
+            assertEquals(200, filterRequest(filter, path, List.of("Bearer expired"), "POST"));
+            for (String method : List.of("GET", "HEAD", "PUT", "PATCH", "DELETE")) {
+                assertEquals(401, filterRequest(filter, path, List.of(), method));
+            }
+        }
+        for (String path : List.of("/rest/v1/batch/1/stop", "/rest/v1/batch/1/restart",
+                "/rest/v1/batch/folder", "/rest/v1/batchOther")) {
+            assertEquals(401, filterRequest(filter, path, List.of(), "POST"));
+        }
+        assertEquals(0, primary.keyRequests.get());
+        assertEquals(0, primary.userinfoRequests.get());
+    }
+
+    @Test
+    void proarcAnonymousAccessFollowsConfigurationAndDefaultsToProtected() throws Exception {
+        KeycloakAuthFilter filter = new KeycloakAuthFilter();
+        String token = sign(claims(primary), KEY);
+        for (String connected : List.of("missing", "false", "true", "false")) {
+            if (connected.equals("missing")) config.remove("proarc.connected");
+            else config.setProperty("proarc.connected", connected);
+            MetacheckConfigurationFactory.getInstance().setDefaultInstance(configuration());
+            int anonymousStatus = connected.equals("true") ? 200 : 401;
+            for (String path : List.of("/rest/v1/batch/engines", "/rest/v1/batch/engines/")) {
+                for (String method : List.of("GET", "HEAD")) {
+                    assertEquals(anonymousStatus, filterRequest(filter, path, List.of(), method));
+                    assertEquals(200, filterRequest(filter, path, List.of("Bearer " + token), method));
+                }
+            }
+            for (String path : List.of("/rest/v1/batch", "/rest/v1/batch/")) {
+                assertEquals(anonymousStatus, filterRequest(filter, path, List.of(), "POST"));
+                assertEquals(200, filterRequest(filter, path, List.of("Bearer " + token), "POST"));
+            }
+            assertEquals(200, filterRequest(filter, "/rest/v1/application", List.of()));
+            assertEquals(401, filterRequest(filter, "/rest/v1/batch", List.of()));
+        }
     }
 
     private int filterRequest(KeycloakAuthFilter filter, String path, List<String> headers) throws Exception {
@@ -272,8 +327,12 @@ class JWTUtilsTest {
         boolean[] called = {false};
         filter.doFilter(request, response, (req, resp) -> {
             called[0] = true;
+            boolean anonymousProarc = Boolean.parseBoolean(config.getProperty("proarc.connected"))
+                    && (path.equals("/rest/v1/batch/engines") || path.equals("/rest/v1/batch/engines/")
+                    || (httpMethod.equals("POST")
+                    && (path.equals("/rest/v1/batch") || path.equals("/rest/v1/batch/"))));
             if (!path.equals("/auth/config") && !path.equals("/rest/v1/application")
-                    && !path.equals("/rest/v1/application/")) {
+                    && !path.equals("/rest/v1/application/") && !anonymousProarc) {
                 var authenticated = (jakarta.servlet.http.HttpServletRequest) req;
                 assertEquals("subject", authenticated.getUserPrincipal().getName());
                 assertEquals("Bearer", authenticated.getAuthType());

@@ -256,6 +256,49 @@ class ObjectResourceTest {
                 () -> resource.getStructure(Integer.MAX_VALUE)).getResponse().getStatus());
     }
 
+    @Test
+    void downloadsEntireSavedDocumentBeforeAndAfterFinishing() throws Exception {
+        Batch batch = prepareBatch();
+        JSONObject document = new JSONObject(Files.readString(batchFile()));
+        document.put("custom_export_field", new JSONObject().put("preserved", true));
+        String original = document.toString(2);
+        Files.writeString(batchFile(), original);
+        BatchResource resource = new BatchResource(null, null, null, null, null);
+        try (Response response = resource.downloadBatch(batch.getId())) {
+            assertEquals(200, response.getStatus());
+            assertEquals(original, new String((byte[]) response.getEntity(), java.nio.charset.StandardCharsets.UTF_8));
+            assertTrue(response.getHeaderString("Content-Disposition").contains("metakat.json"));
+            assertEquals("no-store", response.getHeaderString("Cache-Control"));
+        }
+        ObjectResource objects = new ObjectResource(null, null, null, null, null);
+        objects.updateObjectMetadata(batch.getId(), "first", metadata("saved edit").toString());
+        String edited = Files.readString(batchFile());
+        try (Response response = resource.downloadBatch(batch.getId())) {
+            assertEquals(edited, new String((byte[]) response.getEntity(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+        objects.markAsDone(batch.getId());
+        try (Response response = resource.downloadBatch(batch.getId())) {
+            assertEquals(edited, new String((byte[]) response.getEntity(), java.nio.charset.StandardCharsets.UTF_8));
+            assertTrue(response.getHeaderString("Content-Disposition").contains("metakat_edited.json"));
+        }
+    }
+
+    @Test
+    void downloadRejectsUnknownUnfinishedOrMissingBatchResults() throws Exception {
+        Batch batch = prepareBatch();
+        BatchResource resource = new BatchResource(null, null, null, null, null);
+        assertEquals(404, assertThrows(WebApplicationException.class,
+                () -> resource.downloadBatch(Integer.MAX_VALUE)).getResponse().getStatus());
+        batch.setState(Batch.State.GENERATING);
+        BatchManager.getInstance().updateBatch(batch);
+        assertEquals(409, assertThrows(WebApplicationException.class,
+                () -> resource.downloadBatch(batch.getId())).getResponse().getStatus());
+        batch.setState(Batch.State.GENERATED);
+        BatchManager.getInstance().updateBatch(batch);
+        Files.delete(batchFile());
+        assertEquals(404, assertThrows(WebApplicationException.class,
+                () -> resource.downloadBatch(batch.getId())).getResponse().getStatus());
+    }
     private Path batchFile() {
         return tempDir.resolve("batch-bulk").resolve(MetakatJsonParser.RESULT_JSON);
     }

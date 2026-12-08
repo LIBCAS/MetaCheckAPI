@@ -261,6 +261,21 @@ public class BatchResource {
         }
     }
 
+    @GET
+    @Path("{batchId}/download")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response downloadBatch(@PathParam("batchId") Integer batchId) throws IOException {
+        synchronized (batchManager) {
+            Batch batch = batchManager.findBatch(batchId);
+            java.nio.file.Path file = structureFile(batch, false);
+            // Return the entire stored document, including fields not exposed by object DTOs.
+            byte[] content = Files.readAllBytes(file);
+            return Response.ok(content, MediaType.APPLICATION_JSON)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"batch-" + batchId + "-" + file.getFileName() + "\"")
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .build();
+        }
+    }
     private java.nio.file.Path structureFile(Batch batch, boolean edit) throws IOException {
         if (batch.getState() != Batch.State.GENERATED && batch.getState() != Batch.State.EDITING
                 && (edit || batch.getState() != Batch.State.EDITED)) {

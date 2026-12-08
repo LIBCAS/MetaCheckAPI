@@ -13,7 +13,23 @@
   ],
   "security": [{"bearerAuth": []}],
   "paths": {
-    "/batch/{batchId}/structure": {
+    "/batch/{batchId}/download": {
+      "parameters": [{"name":"batchId","in":"path","required":true,"schema":{"type":"integer"}}],
+      "get": {
+        "tags": ["Batch"], "operationId": "downloadBatch",
+        "summary": "Download the complete current batch JSON",
+        "description": "Returns the entire stored JSON including saved metadata, structure and all other fields. Available in GENERATED, EDITING and EDITED states; after completion reads metakat_edited.json. Does not change the batch state.",
+        "responses": {
+          "200": {
+            "description": "Complete JSON attachment",
+            "headers": {"Content-Disposition":{"schema":{"type":"string"}}},
+            "content": {"application/json":{"schema":{"type":"string","format":"binary"}}}
+          },
+          "404": {"description":"Batch or result file not found"},
+          "409": {"description":"Batch is not readable"}
+        }
+      }
+    },    "/batch/{batchId}/structure": {
       "parameters": [{"name":"batchId","in":"path","required":true,"schema":{"type":"integer"}}],
       "get": {
         "tags": ["Batch"], "operationId": "getStructure",
@@ -192,11 +208,12 @@
         }
       },
       "post": {
+        "security": [{"bearerAuth": []}, {}],
         "tags": [
           "Dávky"
         ],
         "summary": "Vytvoření nové dávky",
-        "description": "Zapíše novou dávku do databáze a naplánuje zpracování zadané složky. Hodnota `folder` je relativní cesta od appHome; zástupci složek Windows (.lnk) se při zpracování převedou na cílovou složku.",
+        "description": "Zapíše novou dávku do databáze a naplánuje zpracování zadané složky. Hodnota `folder` je relativní cesta od appHome; zástupci složek Windows (.lnk) se při zpracování převedou na cílovou složku. Bez autentizace je dostupné pouze při proarc.connected=true; jinak vyžaduje Bearer token.",
         "operationId": "addNewBatch",
         "requestBody": {
           "required": true,
@@ -351,11 +368,12 @@
     },
     "/batch/engines": {
       "get": {
+        "security": [{"bearerAuth": []}, {}],
         "tags": [
           "Dávky"
         ],
         "summary": "Seznam výpočetních modulů MetaKatu",
-        "description": "Vrátí aktivní výpočetní moduly MetaKatu dostupné pro výběr při zakládání dávky.",
+        "description": "Vrátí aktivní výpočetní moduly MetaKatu dostupné pro výběr při zakládání dávky. Bez autentizace je dostupné pouze při proarc.connected=true; jinak vyžaduje Bearer token.",
         "operationId": "listEngines",
         "responses": {
           "200": {

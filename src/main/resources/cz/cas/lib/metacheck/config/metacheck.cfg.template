@@ -8,7 +8,9 @@
 metacheck.application.name=Metacheck
 metacheck.application.status=running
 
-proarc.connected=true
+# Enables anonymous GET/HEAD /rest/v1/batch/engines and POST /rest/v1/batch.
+# When false or omitted, both operations require Keycloak authentication.
+proarc.connected=false
 proarc.importFolder=proarc_import
 
 metakat.baseUrl=https://metakat.smart.lib.cas.cz

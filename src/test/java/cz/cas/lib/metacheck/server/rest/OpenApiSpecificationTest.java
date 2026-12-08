@@ -48,11 +48,22 @@ class OpenApiSpecificationTest {
     }
 
     @Test
-    void onlyApplicationInfoOverridesRequiredAuthentication() throws Exception {
+    void publicOperationsOverrideRequiredAuthentication() throws Exception {
         JSONObject spec = loadSpec();
         assertFalse(spec.getJSONArray("security").isEmpty());
         JSONObject paths = spec.getJSONObject("paths");
         assertTrue(paths.getJSONObject("/application").getJSONObject("get").getJSONArray("security").isEmpty());
+        for (JSONObject operation : java.util.List.of(
+                paths.getJSONObject("/batch/engines").getJSONObject("get"),
+                paths.getJSONObject("/batch").getJSONObject("post"))) {
+            assertEquals(2, operation.getJSONArray("security").length());
+            assertTrue(operation.getJSONArray("security").getJSONObject(0).has("bearerAuth"));
+            assertTrue(operation.getJSONArray("security").getJSONObject(1).isEmpty());
+            assertTrue(operation.getString("description").contains("proarc.connected=true"));
+        }
+        assertFalse(paths.getJSONObject("/batch").getJSONObject("get").has("security"));
+        assertFalse(paths.getJSONObject("/batch").getJSONObject("delete").has("security"));
+        assertFalse(paths.getJSONObject("/batch/{batchId}/restart").getJSONObject("post").has("security"));
         assertFalse(paths.getJSONObject("/application/clientConfig").getJSONObject("get").has("security"));
         assertFalse(paths.getJSONObject("/application/valuemap").getJSONObject("get").has("security"));
     }

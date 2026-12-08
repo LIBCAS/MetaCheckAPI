@@ -56,9 +56,18 @@ public final class KeycloakAuthFilter implements Filter {
         resp.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         resp.setHeader("Pragma", "no-cache");
         resp.setDateHeader("Expires", 0);
-        // Only basic application information is public; its subresources remain protected.
+        // Basic application information is always public.
         if (("GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod()))
                 && (path.equals("/rest/v1/application") || path.equals("/rest/v1/application/"))) {
+            chain.doFilter(req, resp);
+            return;
+        }
+        // Anonymous ProArc integration is available only when explicitly enabled.
+        boolean proarcOperation = (("GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod()))
+                && (path.equals("/rest/v1/batch/engines") || path.equals("/rest/v1/batch/engines/")))
+                || ("POST".equals(req.getMethod())
+                && (path.equals("/rest/v1/batch") || path.equals("/rest/v1/batch/")));
+        if (proarcOperation && settings().config().isProarcConnected()) {
             chain.doFilter(req, resp);
             return;
         }
