@@ -13,6 +13,25 @@
   ],
   "security": [{"bearerAuth": []}],
   "paths": {
+    "/object/pages": {
+      "get": {
+        "tags": ["Object"],
+        "operationId": "getObjectPages",
+        "summary": "List pages of a chapter or article",
+        "description": "Returns ObjectInfoResponse entries ordered by physical pageIndex. Includes direct page children and pages under the same parent as the chapter/article whose pageIndex lies in the inclusive pageIndexStart-pageIndexEnd range. Supports scalar indexes and MetaKat detection tuples, including nested tuples. Missing or reversed ranges do not select sibling pages. An object without matching pages returns an empty array. Available in GENERATED, EDITING and EDITED states; after completion reads metakat_edited.json. Does not change the batch state.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ObjectBatchId"},
+          {"$ref": "#/components/parameters/ObjectPid"}
+        ],
+        "responses": {
+          "200": {"description": "Pages of the requested chapter or article", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ObjectInfo"}}}}},
+          "400": {"description": "Missing parameters or object is not a chapter or article"},
+          "404": {"description": "Batch, result file or object not found"},
+          "409": {"description": "Batch is not readable"},
+          "500": {"$ref": "#/components/responses/InternalServerError"}
+        }
+      }
+    },
     "/batch/{batchId}/download": {
       "parameters": [{"name":"batchId","in":"path","required":true,"schema":{"type":"integer"}}],
       "get": {

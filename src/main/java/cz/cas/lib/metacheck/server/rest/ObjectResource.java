@@ -74,6 +74,29 @@ public class ObjectResource {
         return metakatJsonParser.extractObjects(metakat);
     }
 
+    @GET
+    @Path(RestConfig.URL_PATH_PAGES)
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<ObjectInfoResponse> getObjectPages(
+            @QueryParam(RestConfig.BATCH_ID_PARAM) Integer batchId,
+            @QueryParam(RestConfig.OBJECT_PID_PARAM) String pid
+    ) throws IOException {
+        requireQueryParam(batchId, RestConfig.BATCH_ID_PARAM);
+        requireQueryParam(pid, RestConfig.OBJECT_PID_PARAM);
+
+        JSONObject metakat = readMetakatJson(loadReadableBatch(batchId).folder(), batchId);
+        List<ObjectInfoResponse> pages;
+        try {
+            pages = metakatJsonParser.getPages(metakat, pid);
+        } catch (IllegalArgumentException ex) {
+            throw new WebApplicationException(ex.getMessage(), Response.Status.BAD_REQUEST);
+        }
+        if (pages == null) {
+            throw new WebApplicationException("Object not found for pid=" + pid, Response.Status.NOT_FOUND);
+        }
+        return pages;
+    }
+
     @POST
     @Produces(MediaType.APPLICATION_JSON)
     public MessageResponse markAsDone(

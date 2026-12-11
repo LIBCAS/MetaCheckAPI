@@ -299,6 +299,41 @@ class ObjectResourceTest {
         assertEquals(404, assertThrows(WebApplicationException.class,
                 () -> resource.downloadBatch(batch.getId())).getResponse().getStatus());
     }
+    @Test
+    void objectPagesValidateRequestsAndReadBothCurrentAndFinishedResults() throws Exception {
+        Batch batch = prepareBatch();
+        JSONObject data = new JSONObject(Files.readString(batchFile()));
+        var elements = data.getJSONArray("elements");
+        elements.getJSONObject(0).put("parent_id", "root").put("pageIndex", 1);
+        elements.getJSONObject(1).put("parent_id", "root").put("pageIndex", 2);
+        elements.put(new JSONObject().put("id", "chapter").put("type", "chapter").put("parent_id", "root")
+                .put("pageIndexStart", 1).put("pageIndexEnd", 2));
+        Files.writeString(batchFile(), data.toString());
+        ObjectResource resource = new ObjectResource(null, null, null, null, null);
+        assertEquals(java.util.List.of("first", "second"), resource.getObjectPages(batch.getId(), "uuid:chapter")
+                .stream().map(p -> p.uuid).toList());
+        assertEquals(400, assertThrows(WebApplicationException.class,
+                () -> resource.getObjectPages(null, "chapter")).getResponse().getStatus());
+        assertEquals(400, assertThrows(WebApplicationException.class,
+                () -> resource.getObjectPages(batch.getId(), " ")).getResponse().getStatus());
+        assertEquals(400, assertThrows(WebApplicationException.class,
+                () -> resource.getObjectPages(batch.getId(), "first")).getResponse().getStatus());
+        assertEquals(404, assertThrows(WebApplicationException.class,
+                () -> resource.getObjectPages(batch.getId(), "missing")).getResponse().getStatus());
+        assertEquals(404, assertThrows(WebApplicationException.class,
+                () -> resource.getObjectPages(Integer.MAX_VALUE, "chapter")).getResponse().getStatus());
+        assertEquals(Batch.State.GENERATED, BatchManager.getInstance().findBatch(batch.getId()).getState());
+        batch.setState(Batch.State.GENERATING);
+        BatchManager.getInstance().updateBatch(batch);
+        assertEquals(409, assertThrows(WebApplicationException.class,
+                () -> resource.getObjectPages(batch.getId(), "chapter")).getResponse().getStatus());
+        batch.setState(Batch.State.EDITING);
+        BatchManager.getInstance().updateBatch(batch);
+        assertEquals(2, resource.getObjectPages(batch.getId(), "chapter").size());
+        resource.markAsDone(batch.getId());
+        assertEquals(2, resource.getObjectPages(batch.getId(), "chapter").size());
+    }
+
     private Path batchFile() {
         return tempDir.resolve("batch-bulk").resolve(MetakatJsonParser.RESULT_JSON);
     }

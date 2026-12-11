@@ -12,6 +12,23 @@ import org.junit.jupiter.api.Test;
 class OpenApiSpecificationTest {
 
     @Test
+    void objectPagesDocumentsParametersAndPageSummaryList() throws Exception {
+        JSONObject get = loadSpec().getJSONObject("paths").getJSONObject("/object/pages").getJSONObject("get");
+        assertEquals("getObjectPages", get.getString("operationId"));
+        String parameters = get.getJSONArray("parameters").toString();
+        assertTrue(parameters.contains("ObjectBatchId"));
+        assertTrue(parameters.contains("ObjectPid"));
+        JSONObject schema = get.getJSONObject("responses").getJSONObject("200").getJSONObject("content")
+                .getJSONObject("application/json").getJSONObject("schema");
+        assertEquals("array", schema.getString("type"));
+        assertEquals("#/components/schemas/ObjectInfo", schema.getJSONObject("items").getString("$ref"));
+        assertTrue(loadSpec().getJSONObject("components").getJSONObject("schemas").has("ObjectInfo"));
+        for (String status : java.util.List.of("400", "404", "409")) {
+            assertTrue(get.getJSONObject("responses").has(status));
+        }
+    }
+
+    @Test
     void metacheckOpenApiDocumentsCurrentPublicContract() throws Exception {
         JSONObject spec = loadSpec();
 

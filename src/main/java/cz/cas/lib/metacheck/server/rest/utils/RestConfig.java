@@ -18,6 +18,7 @@ public class RestConfig {
     public static final String URL_PATH_BULK = "bulk";
     public static final String URL_PATH_IMAGE = "image";
     public static final String URL_PATH_ALTO = "alto";
+    public static final String URL_PATH_PAGES = "pages";
 
     public static final String PARENT_FOLDER_PARAM = "parentFolder";
     public static final String BATCH_ID_PARAM = "batchId";

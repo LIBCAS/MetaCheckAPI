@@ -21,6 +21,48 @@ import org.junit.jupiter.api.io.TempDir;
 
 class MetakatJsonParserTest {
 
+    @Test
+    void pagesUseInclusivePhysicalRangeWithinTheSameParentForChaptersAndArticles() throws Exception {
+        MetakatJsonParser parser = new MetakatJsonParser(config());
+        JSONObject data = new JSONObject("""
+                {"elements":[
+                  {"id":"logical","type":"chapter","parent_id":"uuid:volume",
+                   "pageIndexStart":[[5,"start-detection"]],"pageIndexEnd":[[6,"end-detection"]]},
+                  {"id":"after","type":"page","parent_id":"volume","pageIndex":7},
+                  {"id":"last","type":"page","parent_id":"volume","pageIndex":6},
+                  {"id":"foreign","type":"page","parent_id":"another-volume","pageIndex":5},
+                  {"id":"before","type":"page","parent_id":"volume","pageIndex":4},
+                  {"id":"uuid:first","type":"page","parent_id":"volume","pageIndex":5},
+                  {"id":"other-object","type":"chapter","parent_id":"volume","pageIndex":5}
+                ]}
+                """);
+        assertEquals(List.of("first", "last"), parser.getPages(data, "uuid:logical").stream().map(p -> p.uuid).toList());
+        assertTrue(parser.getPages(data, "logical").stream().allMatch(p -> "page".equals(p.model)));
+        JSONObject object = data.getJSONArray("elements").getJSONObject(0);
+        object.put("type", "article").put("pageIndexStart", 5).put("pageIndexEnd", 5);
+        assertEquals(List.of("first"), parser.getPages(data, "logical").stream().map(p -> p.uuid).toList());
+        object.put("pageIndexEnd", 4);
+        assertTrue(parser.getPages(data, "logical").isEmpty());
+        object.remove("pageIndexStart");
+        assertTrue(parser.getPages(data, "logical").isEmpty());
+        assertNull(parser.getPages(data, "missing"));
+        assertThrows(IllegalArgumentException.class, () -> parser.getPages(data, "first"));
+    }
+
+    @Test
+    void pagesAlsoSupportDirectParentLinksWithoutARange() throws Exception {
+        JSONObject data = new JSONObject("""
+                {"elements":[
+                  {"id":"article","type":"article"},
+                  {"id":"second","type":"page","parent_id":"uuid:article","pageIndex":[2,0.9]},
+                  {"id":"first","type":"page","parent_id":"article","pageIndex":1},
+                  {"id":"unrelated","type":"page","parent_id":"other","pageIndex":1}
+                ]}
+                """);
+        assertEquals(List.of("first", "second"), new MetakatJsonParser(config()).getPages(data, "article")
+                .stream().map(p -> p.uuid).toList());
+    }
+
     @TempDir
     private Path tempDir;
 

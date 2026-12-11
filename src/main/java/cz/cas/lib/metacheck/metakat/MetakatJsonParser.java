@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,6 +74,54 @@ public class MetakatJsonParser {
         MetadataResponse response = new MetadataResponse(normalizedUuid, model, element.optString("mods", null));
         response.evidence = ModsEvidence.extract(metakat, response.mods);
         return response;
+    }
+
+    /** Returns null for an unknown object, otherwise its pages in physical index order. */
+    public List<ObjectInfoResponse> getPages(JSONObject metakat, String uuid) {
+        JSONObject object = findElement(metakat, uuid);
+        if (object == null) {
+            return null;
+        }
+        String type = object.optString(FIELD_ELEMENT_TYPE);
+        if (!"chapter".equals(type) && !"article".equals(type)) {
+            throw new IllegalArgumentException("Pages can only be requested for a chapter or article.");
+        }
+        String objectId = normalizeUuid(object.optString(FIELD_ELEMENT_ID, null));
+        String parentId = normalizeUuid(object.optString("parent_id", null));
+        Integer start = pageIndex(object.opt("pageIndexStart"));
+        Integer end = pageIndex(object.opt("pageIndexEnd"));
+        boolean hasRange = start != null && end != null && start <= end;
+        List<JSONObject> pages = new ArrayList<>();
+        JSONArray elements = metakat.optJSONArray(FIELD_ELEMENTS);
+        for (int i = 0; i < elements.length(); i++) {
+            if (!(elements.opt(i) instanceof JSONObject page) || !"page".equals(page.optString(FIELD_ELEMENT_TYPE))) {
+                continue;
+            }
+            String pageParent = normalizeUuid(page.optString("parent_id", null));
+            Integer index = pageIndex(page.opt("pageIndex"));
+            if (objectId.equals(pageParent) || (hasRange && parentId != null && parentId.equals(pageParent)
+                    && index != null && index >= start && index <= end)) {
+                pages.add(page);
+            }
+        }
+        pages.sort(Comparator.comparing(page -> pageIndex(page.opt("pageIndex")),
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        Map<String, ObjectInfoResponse> result = new LinkedHashMap<>();
+        for (JSONObject page : pages) {
+            addElementInfo(page, result);
+        }
+        return new ArrayList<>(result.values());
+    }
+
+    // MetaKat exports both scalar indexes and detection tuples, including [[index, detectionId]].
+    private static Integer pageIndex(Object value) {
+        while (value instanceof JSONArray array) {
+            value = array.opt(0);
+        }
+        if (value instanceof Number number && number.doubleValue() == number.intValue()) {
+            return number.intValue();
+        }
+        return null;
     }
 
     public String getImageFilename(JSONObject metakat, String uuid) {
